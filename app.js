@@ -1821,6 +1821,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const addDefenderBtn = document.getElementById('addDefenderBtn');
   const clearBoardBtn = document.getElementById('clearBoardBtn');
   const toggleGuideLines = document.getElementById('toggleGuideLines');
+  const boardHalfCourtBtn = document.getElementById('boardHalfCourtBtn');
+  const boardFullCourtBtn = document.getElementById('boardFullCourtBtn');
 
   const boardRotationToolbar = document.getElementById('boardRotationToolbar');
   const rotateTargetLabel = document.getElementById('rotateTargetLabel');
@@ -1834,6 +1836,144 @@ document.addEventListener('DOMContentLoaded', () => {
   const idealDefenseZone = document.getElementById('idealDefenseZone');
   const boardPlayersGroup = document.getElementById('boardPlayersGroup');
   const boardBallElement = document.getElementById('boardBallElement');
+
+  // 패턴 연습 (전술 메이커) DOM 요소
+  const patternControlsBar = document.getElementById('patternControlsBar');
+  const patternPlayBtn = document.getElementById('patternPlayBtn');
+  const patternResetBtn = document.getElementById('patternResetBtn');
+  const patternStepsList = document.getElementById('patternStepsList');
+  const addPatternStepBtn = document.getElementById('addPatternStepBtn');
+  const deletePatternStepBtn = document.getElementById('deletePatternStepBtn');
+  const patternAddAttBtn = document.getElementById('patternAddAttBtn');
+  const patternDelAttBtn = document.getElementById('patternDelAttBtn');
+  const patternAttCount = document.getElementById('patternAttCount');
+  const patternAddDefBtn = document.getElementById('patternAddDefBtn');
+  const patternDelDefBtn = document.getElementById('patternDelDefBtn');
+  const patternDefCount = document.getElementById('patternDefCount');
+  const patternAddConeBtn = document.getElementById('patternAddConeBtn');
+  const patternDelConeBtn = document.getElementById('patternDelConeBtn');
+  const patternConeCount = document.getElementById('patternConeCount');
+  const patternClearBtn = document.getElementById('patternClearBtn');
+  const patternHalfCourtBtn = document.getElementById('patternHalfCourtBtn');
+  const patternFullCourtBtn = document.getElementById('patternFullCourtBtn');
+  const courtWrapperEl = document.getElementById('courtWrapper');
+  const courtSvgEl = document.getElementById('courtSvg');
+  const courtOuterApron = document.getElementById('courtOuterApron');
+  const courtWoodFloor = document.getElementById('courtWoodFloor');
+  const courtOuterLine = document.getElementById('courtOuterLine');
+  const fullCourtBottomGroup = document.getElementById('fullCourtBottomGroup');
+  const patternPresetSelect = document.getElementById('patternPresetSelect');
+  const patternSaveBtn = document.getElementById('patternSaveBtn');
+  const patternMyListBtn = document.getElementById('patternMyListBtn');
+  const savedPatternCount = document.getElementById('savedPatternCount');
+  const patternStatusMsg = document.getElementById('patternStatusMsg');
+  const patternTrajectoryGroup = document.getElementById('patternTrajectoryGroup');
+  const patternListModal = document.getElementById('patternListModal');
+  const closePatternListModalBtn = document.getElementById('closePatternListModalBtn');
+  const closePatternListModalBottomBtn = document.getElementById('closePatternListModalBottomBtn');
+  const patternSavedListContainer = document.getElementById('patternSavedListContainer');
+  const patternStorageStatusBadge = document.getElementById('patternStorageStatusBadge');
+  const patternCloudPrompt = document.getElementById('patternCloudPrompt');
+  const patternModalLoginBtn = document.getElementById('patternModalLoginBtn');
+
+  // Firebase 구글 로그인 UI DOM 요소
+  const googleLoginBtn = document.getElementById('googleLoginBtn');
+  const userProfileBox = document.getElementById('userProfileBox');
+  const userAvatarImg = document.getElementById('userAvatarImg');
+  const userDisplayName = document.getElementById('userDisplayName');
+  const googleLogoutBtn = document.getElementById('googleLogoutBtn');
+
+  // ================= Firebase 초기화 (구글 로그인 & 개인별 Firestore 전술함) =================
+  const firebaseConfig = {
+    apiKey: "AIzaSyDzo3qLEjLOG5mOl3iM34abmGI58XFah1Y",
+    authDomain: "basketball-position-a781b.firebaseapp.com",
+    projectId: "basketball-position-a781b",
+    storageBucket: "basketball-position-a781b.firebasestorage.app",
+    messagingSenderId: "1044208425039",
+    appId: "1:1044208425039:web:ddcbcc3bc07aace089723a",
+    measurementId: "G-FM5N27RZFH"
+  };
+
+  let fbAuth = null;
+  let fbDb = null;
+  let currentUser = null;
+
+  try {
+    if (typeof firebase !== 'undefined') {
+      if (!firebase.apps || firebase.apps.length === 0) {
+        firebase.initializeApp(firebaseConfig);
+      }
+      fbAuth = firebase.auth();
+      fbDb = firebase.firestore();
+    }
+  } catch (err) {
+    console.warn('Firebase 초기화 실패 (로컬 저장소 모드로 동작):', err);
+  }
+
+  async function signInWithGoogle() {
+    if (!fbAuth) {
+      alert('Firebase 연결을 불러오지 못했습니다. 인터넷 연결을 확인해주세요.');
+      return;
+    }
+    if (window.location.protocol === 'file:') {
+      alert('구글 로그인은 보안 정책상 로컬 파일(file://)에서는 작동하지 않습니다.\n배포된 웹사이트(Vercel 등) 또는 localhost 서버에서 열어주세요!');
+      return;
+    }
+    try {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await fbAuth.signInWithPopup(provider);
+      sfx.playCorrect();
+    } catch (err) {
+      if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') return;
+      console.error('구글 로그인 오류:', err);
+      alert(`구글 로그인 중 오류가 발생했습니다.\n(${err.code || err.message})\n\nFirebase 콘솔의 [Authentication ➔ Sign-in method]에서 Google 로그인을 활성화하고, 현재 도메인이 [승인된 도메인]에 등록되어 있는지 확인해주세요.`);
+    }
+  }
+
+  async function signOutGoogle() {
+    if (!fbAuth) return;
+    if (!confirm('로그아웃하시겠습니까?')) return;
+    try {
+      await fbAuth.signOut();
+      sfx.playClick();
+    } catch (err) {
+      console.error('로그아웃 오류:', err);
+    }
+  }
+
+  function updateAuthUI(user) {
+    currentUser = user || null;
+    if (currentUser) {
+      if (googleLoginBtn) googleLoginBtn.classList.add('hidden');
+      if (userProfileBox) userProfileBox.classList.remove('hidden');
+      if (userAvatarImg) {
+        userAvatarImg.src = currentUser.photoURL || 'https://www.gstatic.com/images/branding/product/1x/avatar_circle_blue_512dp.png';
+      }
+      if (userDisplayName) {
+        userDisplayName.innerText = currentUser.displayName || '사용자';
+      }
+    } else {
+      if (googleLoginBtn) googleLoginBtn.classList.remove('hidden');
+      if (userProfileBox) userProfileBox.classList.add('hidden');
+    }
+    if (typeof updateSavedPatternCount === 'function') {
+      updateSavedPatternCount();
+    }
+    if (patternListModal && !patternListModal.classList.contains('hidden')) {
+      openPatternListModal();
+    }
+  }
+
+  if (googleLoginBtn) googleLoginBtn.addEventListener('click', signInWithGoogle);
+  if (googleLogoutBtn) googleLogoutBtn.addEventListener('click', signOutGoogle);
+  if (patternModalLoginBtn) patternModalLoginBtn.addEventListener('click', signInWithGoogle);
+
+  if (fbAuth) {
+    fbAuth.onAuthStateChanged((user) => {
+      updateAuthUI(user);
+    });
+  }
 
   const defenseAxisLine = document.getElementById('defenseAxisLine');
   const instructionBanner = document.getElementById('instructionBanner');
@@ -1893,13 +2033,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const finalScoreText = document.getElementById('finalScoreText');
 
   // 상태 관리
-  let currentMode = '1v1'; // '1v1' | '2v2' | '3v3' | '5v5' | 'board'
+  let currentMode = '1v1'; // '1v1' | '2v2' | '3v3' | '5v5' | 'pattern' | 'board'
   let currentQuizIndex = 0;
   let solvedQuizzes = {
     '1v1': new Set(),
     '2v2': new Set(),
     '3v3': new Set(),
-    '5v5': new Set()
+    '5v5': new Set(),
+    'pattern': new Set()
   };
   let soundEnabled = true;
   let currentStep = 'init';
@@ -1966,6 +2107,22 @@ document.addEventListener('DOMContentLoaded', () => {
         osc.start(this.ctx.currentTime + idx * 0.14);
         osc.stop(this.ctx.currentTime + idx * 0.14 + 0.2);
       });
+    }
+    playWhoosh() {
+      if (!soundEnabled) return;
+      this.init();
+      if (!this.ctx) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(240, this.ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(520, this.ctx.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start();
+      osc.stop(this.ctx.currentTime + 0.2);
     }
   }
   const sfx = new SoundEffects();
@@ -2039,6 +2196,7 @@ document.addEventListener('DOMContentLoaded', () => {
       alert('죄송해요, 현재 브라우저는 음성 읽기 기능을 지원하지 않아요!');
       return;
     }
+    if (currentMode === 'board' || currentMode === 'pattern' || !modeData[currentMode]) return;
     window.speechSynthesis.cancel();
     const qList = modeData[currentMode];
     const q = qList[currentQuizIndex];
@@ -2070,15 +2228,30 @@ document.addEventListener('DOMContentLoaded', () => {
       if (currentMode === 'board') {
         if (quizNavBar) quizNavBar.classList.add('hidden');
         if (courtBottomQuizCard) courtBottomQuizCard.classList.add('hidden');
+        if (instructionBanner) instructionBanner.classList.add('hidden');
         if (boardRotationToolbar) boardRotationToolbar.classList.add('hidden');
+        if (patternControlsBar) patternControlsBar.classList.add('hidden');
         if (boardControlsBar) boardControlsBar.classList.remove('hidden');
+        applyCourtLayout('board', currentBoardCourtType);
         initBoardMode();
+      } else if (currentMode === 'pattern') {
+        if (quizNavBar) quizNavBar.classList.add('hidden');
+        if (courtBottomQuizCard) courtBottomQuizCard.classList.add('hidden');
+        if (instructionBanner) instructionBanner.classList.add('hidden');
+        if (boardRotationToolbar) boardRotationToolbar.classList.add('hidden');
+        if (boardControlsBar) boardControlsBar.classList.add('hidden');
+        if (patternControlsBar) patternControlsBar.classList.remove('hidden');
+        applyCourtLayout('pattern', patternState.courtType || 'half');
+        initPatternMode();
       } else {
         if (boardControlsBar) boardControlsBar.classList.add('hidden');
+        if (patternControlsBar) patternControlsBar.classList.add('hidden');
         if (boardRotationToolbar) boardRotationToolbar.classList.add('hidden');
         if (quizNavBar) quizNavBar.classList.remove('hidden');
+        if (instructionBanner) instructionBanner.classList.remove('hidden');
         if (boardDragLayer) boardDragLayer.classList.add('hidden');
         if (attackerMarker) attackerMarker.style.display = 'block';
+        applyCourtLayout('quiz', 'half');
         currentQuizIndex = 0;
         initNavChips();
         loadQuiz(0);
@@ -2088,7 +2261,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ================= 5. 네비게이션 칩 UI 초기화 =================
   function initNavChips() {
-    if (currentMode === 'board' || !modeData[currentMode]) return;
+    if (currentMode === 'board' || currentMode === 'pattern' || !modeData[currentMode]) return;
     quizChipsContainer.innerHTML = '';
     const qList = modeData[currentMode];
     qList.forEach((q, index) => {
@@ -2107,7 +2280,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateNavState() {
-    if (currentMode === 'board' || !modeData[currentMode]) return;
+    if (currentMode === 'board' || currentMode === 'pattern' || !modeData[currentMode]) return;
     const qList = modeData[currentMode];
     const modeSolved = solvedQuizzes[currentMode];
 
@@ -2127,6 +2300,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // ================= 5-1. 자유 전술판 엔진 (1:1~5:5, 드래그 & 회전) =================
   let boardPlayers = [];
   let currentBoardMatchSize = 2; // 1 ~ 5
+  let currentBoardCourtType = 'half'; // 'half' | 'full'
   let selectedPlayerId = null;   // 현재 선택된 선수 ID
   let activeDragId = null;       // 이동 드래그 중인 선수 ID
   let activeRotateId = null;     // 회전 조작 중인 선수 ID
@@ -2269,9 +2443,41 @@ document.addEventListener('DOMContentLoaded', () => {
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     g.id = `bPlayer_${p.id}`;
     const isSelected = (p.id === selectedPlayerId);
-    g.className.baseVal = `draggable-player ${p.type === 'att' ? 'player-att' : 'player-def'} ${isGoodDefense ? 'good-defense' : ''} ${isSelected ? 'selected' : ''}`;
     g.setAttribute('transform', `translate(${p.x}, ${p.y})`);
     g.dataset.id = p.id;
+
+    // 운동 장애물 콘 렌더링 (컴팩트 사이즈)
+    if (p.type === 'cone') {
+      g.className.baseVal = `draggable-player player-cone ${isSelected ? 'selected' : ''}`;
+      g.innerHTML = `
+        <circle cx="0" cy="0" r="22" fill="rgba(0,0,0,0.001)" />
+        <ellipse cx="1.5" cy="4" rx="16" ry="13" fill="#000000" opacity="0.22" />
+        <rect x="-14" y="-14" width="28" height="28" rx="6" fill="#ea580c" stroke="#ffffff" stroke-width="2" />
+        <circle cx="0" cy="0" r="11" fill="#f97316" stroke="#ffffff" stroke-width="1.6" />
+        <circle cx="0" cy="0" r="7" fill="#ffffff" />
+        <circle cx="0" cy="0" r="4" fill="#ea580c" />
+        <circle cx="0" cy="0" r="1.8" fill="#fde047" />
+      `;
+      return g;
+    }
+
+    // 패턴 연습 전용: 발자국 없는 컴팩트 번호 원형 마커 (기존 대비 약 절반 크기 r=21 + 또렷한 번호)
+    if (currentMode === 'pattern') {
+      const isAtt = (p.type === 'att');
+      const fillColor = isAtt ? '#ef4444' : '#2563eb';
+      const strokeColor = isSelected ? '#fde047' : '#ffffff';
+      const numLabel = p.number ? String(p.number) : '1';
+      g.className.baseVal = `draggable-player ${isAtt ? 'player-att' : 'player-def'} ${isSelected ? 'selected' : ''}`;
+      g.innerHTML = `
+        <circle cx="0" cy="0" r="26" fill="rgba(0,0,0,0.001)" />
+        <circle cx="1.5" cy="2.5" r="21" fill="#000000" opacity="0.22" />
+        <circle class="cand-zone-circle" cx="0" cy="0" r="21" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${isSelected ? '3.2' : '2.6'}" />
+        <text x="0" y="6.5" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="900" font-family="'Jua', 'Noto Sans KR', sans-serif" pointer-events="none">${numLabel}</text>
+      `;
+      return g;
+    }
+
+    g.className.baseVal = `draggable-player ${p.type === 'att' ? 'player-att' : 'player-def'} ${isGoodDefense ? 'good-defense' : ''} ${isSelected ? 'selected' : ''}`;
 
     const isAtt = p.type === 'att';
     const color = isAtt ? '#ef4444' : '#2563eb';
@@ -2288,29 +2494,29 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let innerBadgeHtml = ''; // 독립된 #boardBallElement가 항상 최상단에서 농구공 렌더링
 
-    // 마커 베이스 원 (반경 38), 큼직해진 발자국 & 앞뒤 명확한 디테일
+    // 마커 베이스 원 (기존 38에서 30% 축소 -> 반경 27), 왼발 -45도 / 오른발 +45도 V자 스탠스
     // [동그라미] 누르고 드래그 -> 이동만 동작
     // [화살표 머리] 누르고 드래그 -> 회전만 동작
     g.innerHTML = `
-      <circle class="cand-zone-circle" cx="0" cy="0" r="38" fill="#e2e8f0" stroke="${color}" stroke-width="2.8" />
+      <circle class="cand-zone-circle" cx="0" cy="0" r="27" fill="#e2e8f0" stroke="${color}" stroke-width="2.2" />
       <g class="feet-rotate-group" transform="rotate(${p.angle})">
         <!-- 앞방향 가이드 점선 -->
-        <line x1="0" y1="-24" x2="0" y2="-45" stroke="${color}" stroke-width="3" stroke-dasharray="4 2" />
+        <line x1="0" y1="-17" x2="0" y2="-32" stroke="${color}" stroke-width="2.2" stroke-dasharray="3 2" />
         
         <!-- 화살표 머리 (마우스로 누르고 돌리는 회전 손잡이) -->
         <g class="arrow-head-handle" data-action="rotate" title="화살표 머리를 누른 채 드래그하면 회전합니다">
-          <!-- 넉넉한 클릭/터치 히트박스 (반경 18) -->
-          <circle class="arrow-hitbox" cx="0" cy="-54" r="18" fill="rgba(0,0,0,0.001)" />
+          <!-- 넉넉한 클릭/터치 히트박스 (반경 15) -->
+          <circle class="arrow-hitbox" cx="0" cy="-39" r="15" fill="rgba(0,0,0,0.001)" />
           <!-- 호버 시 보이는 은은한 가이드 링 -->
-          <circle class="arrow-hover-ring" cx="0" cy="-54" r="15" fill="none" stroke="${color}" stroke-width="1.8" stroke-dasharray="3 2" opacity="0" />
+          <circle class="arrow-hover-ring" cx="0" cy="-39" r="11" fill="none" stroke="${color}" stroke-width="1.5" stroke-dasharray="3 2" opacity="0" />
           <!-- 삼각 화살표 머리 -->
-          <path class="arrow-head-shape" d="M -10 -45 L 0 -63 L 10 -45 Z" fill="${color}" stroke="#ffffff" stroke-width="1.5" stroke-linejoin="round" />
+          <path class="arrow-head-shape" d="M -7.5 -32 L 0 -46 L 7.5 -32 Z" fill="${color}" stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round" />
           <!-- 중심 흰색 포인트 닷 -->
-          <circle class="arrow-indicator-dot" cx="0" cy="-53" r="2.2" fill="#ffffff" />
+          <circle class="arrow-indicator-dot" cx="0" cy="-38" r="1.8" fill="#ffffff" />
         </g>
 
-        <g transform="translate(-16, 0)"><use href="#shoeSoleLeft" fill="${color}"/></g>
-        <g transform="translate(16, 0)"><use href="#shoeSoleRight" fill="${color}"/></g>
+        <g transform="translate(-13, 1) rotate(-45) scale(0.5)"><use href="#shoeSoleLeft" fill="${color}"/></g>
+        <g transform="translate(13, 1) rotate(45) scale(0.5)"><use href="#shoeSoleRight" fill="${color}"/></g>
       </g>
       ${innerBadgeHtml}
     `;
@@ -2372,7 +2578,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (boardGuideGroup) {
-      boardGuideGroup.style.display = showGuides ? 'block' : 'none';
+      boardGuideGroup.style.display = (showGuides && currentMode === 'board') ? 'block' : 'none';
     }
 
     if (currentMode === 'board') {
@@ -2417,17 +2623,23 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 농구공 위치 동기화 (마우스로 직접 공을 드래그 중이 아닐 때)
     if (!isDraggingBall && boardBallElement) {
+      let bx = boardBall.x;
+      let by = boardBall.y;
       if (boardBall.holderId) {
         const holder = boardPlayers.find(p => p.id === boardBall.holderId);
         if (holder) {
           boardBall.x = holder.x;
           boardBall.y = holder.y;
+          // 패턴 연습에서는 선수 번호가 가려지지 않도록 공을 우상단에 배치
+          bx = (currentMode === 'pattern') ? holder.x + 17 : holder.x;
+          by = (currentMode === 'pattern') ? holder.y - 14 : holder.y;
         } else {
           boardBall.holderId = null;
         }
       }
-      boardBallElement.setAttribute('transform', `translate(${boardBall.x}, ${boardBall.y})`);
-      boardBallElement.style.display = (currentMode === 'board') ? 'block' : 'none';
+      const ballScale = (currentMode === 'pattern') ? ' scale(0.82)' : '';
+      boardBallElement.setAttribute('transform', `translate(${bx}, ${by})${ballScale}`);
+      boardBallElement.style.display = (currentMode === 'board' || currentMode === 'pattern') ? 'block' : 'none';
     }
 
     updateSelectedPlayerToolbar();
@@ -2446,17 +2658,22 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 농구공 렌더링 동기화
     if (boardBallElement) {
+      let bx = boardBall.x;
+      let by = boardBall.y;
       if (!isDraggingBall && boardBall.holderId) {
         const holder = boardPlayers.find(p => p.id === boardBall.holderId);
         if (holder) {
           boardBall.x = holder.x;
           boardBall.y = holder.y;
+          bx = (currentMode === 'pattern') ? holder.x + 17 : holder.x;
+          by = (currentMode === 'pattern') ? holder.y - 14 : holder.y;
         } else {
           boardBall.holderId = null;
         }
       }
-      boardBallElement.setAttribute('transform', `translate(${boardBall.x}, ${boardBall.y})`);
-      boardBallElement.style.display = (currentMode === 'board') ? 'block' : 'none';
+      const ballScale = (currentMode === 'pattern') ? ' scale(0.82)' : '';
+      boardBallElement.setAttribute('transform', `translate(${bx}, ${by})${ballScale}`);
+      boardBallElement.style.display = (currentMode === 'board' || currentMode === 'pattern') ? 'block' : 'none';
     }
 
     updateSelectedPlayerToolbar();
@@ -2477,13 +2694,31 @@ document.addEventListener('DOMContentLoaded', () => {
     return pt.matrixTransform(svg.getScreenCTM().inverse());
   }
 
-  // 드래그 앤 드롭 마우스/터치 리스너 (동그라미: 위치 이동 / 화살표 머리: 각도 회전 / 농구공: 패스 이동)
+  // 드래그 앤 드롭 마우스/터치 리스너 (동그라미: 위치 이동 / 화살표 머리: 각도 회전 / 농구공: 패스 이동 / 경유지: 이동 포지션 조절)
+  let activeWaypointKey = null;
+
   function setupBoardDragListeners() {
     const svg = document.getElementById('courtSvg');
     if (!svg) return;
 
     function handleStart(e) {
-      if (currentMode !== 'board') return;
+      if (currentMode !== 'board' && currentMode !== 'pattern') return;
+      if (currentMode === 'pattern' && patternState.isPlaying) return;
+
+      // -1. 패턴 이동 포지션(경유지) 핸들을 눌렀는지 확인
+      if (currentMode === 'pattern') {
+        const wpHandle = e.target.closest('.pattern-waypoint-handle');
+        if (wpHandle) {
+          activeWaypointKey = wpHandle.dataset.wpKey;
+          activeDragId = null;
+          isRotating = false;
+          isDraggingBall = false;
+          wpHandle.classList.add('dragging');
+          if (e.type === 'touchstart') e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
 
       // 0. 농구공을 눌렀는지 확인 (마우스로 농구공만 선택해서 다른 선수에게 이동/패스!)
       const ballHit = e.target.closest('#boardBallElement') || e.target.closest('.draggable-ball');
@@ -2491,6 +2726,7 @@ document.addEventListener('DOMContentLoaded', () => {
         isDraggingBall = true;
         activeDragId = null;
         isRotating = false;
+        activeWaypointKey = null;
 
         document.body.classList.add('board-ball-dragging');
         if (boardBallElement) boardBallElement.classList.add('dragging');
@@ -2514,6 +2750,7 @@ document.addEventListener('DOMContentLoaded', () => {
         isRotating = true;
         activeDragId = null;
         isDraggingBall = false;
+        activeWaypointKey = null;
 
         document.body.classList.add('board-rotating');
         rotateHandle.classList.add('grabbing');
@@ -2533,6 +2770,7 @@ document.addEventListener('DOMContentLoaded', () => {
       isRotating = false;
       activeRotateId = null;
       isDraggingBall = false;
+      activeWaypointKey = null;
 
       const pt = getSvgCoordinates(e);
       dragStartPos = { x: pt.x, y: pt.y };
@@ -2544,24 +2782,44 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function handleMove(e) {
-      if (currentMode !== 'board') return;
+      if (currentMode !== 'board' && currentMode !== 'pattern') return;
+
+      // [-1] 패턴 이동 포지션(경유지) 핸들 드래그 중:
+      if (activeWaypointKey && currentMode === 'pattern') {
+        const pt = getSvgCoordinates(e);
+        const maxWpY = (patternState.courtType === 'full') ? 1175 : 645;
+        const wx = Math.max(-75, Math.min(675, Math.round(pt.x)));
+        const wy = Math.max(-60, Math.min(maxWpY, Math.round(pt.y)));
+        patternState.draftWaypoints[activeWaypointKey] = { x: wx, y: wy };
+        renderPatternTrajectories();
+        if (e.type === 'touchmove') e.preventDefault();
+        return;
+      }
 
       // [0] 농구공을 마우스로 잡고 이동 중 (코트 어디든 이동 / 다른 선수에게 패스):
       if (isDraggingBall) {
         const pt = getSvgCoordinates(e);
-        boardBall.x = Math.max(40, Math.min(560, Math.round(pt.x)));
-        boardBall.y = Math.max(50, Math.min(690, Math.round(pt.y)));
+        const minX = (currentMode === 'pattern') ? -75 : 40;
+        const maxX = (currentMode === 'pattern') ? 675 : 560;
+        const minY = (currentMode === 'pattern') ? -60 : 50;
+        const maxY = (currentMode === 'pattern')
+          ? (patternState.courtType === 'full' ? 1175 : 645)
+          : (currentBoardCourtType === 'full' ? 1070 : 545);
+        boardBall.x = Math.max(minX, Math.min(maxX, Math.round(pt.x)));
+        boardBall.y = Math.max(minY, Math.min(maxY, Math.round(pt.y)));
 
         if (boardBallElement) {
-          boardBallElement.setAttribute('transform', `translate(${boardBall.x}, ${boardBall.y})`);
+          const ballScale = (currentMode === 'pattern') ? ' scale(0.82)' : '';
+          boardBallElement.setAttribute('transform', `translate(${boardBall.x}, ${boardBall.y})${ballScale}`);
         }
 
-        // 마우스 아래 가장 가까운 선수에게 하이라이트 (선수 마커 반경 45px 이내)
+        // 마우스 아래 가장 가까운 선수에게 하이라이트 (콘 제외, 선수 마커 반경 45px 이내)
         let nearest = null;
         let minDist = 45;
         boardPlayers.forEach(p => {
           const el = document.getElementById(`bPlayer_${p.id}`);
           if (el) el.classList.remove('pass-target-highlight');
+          if (p.type === 'cone') return;
           const d = Math.hypot(p.x - boardBall.x, p.y - boardBall.y);
           if (d < minDist) {
             minDist = d;
@@ -2574,8 +2832,9 @@ document.addEventListener('DOMContentLoaded', () => {
           if (targetEl) targetEl.classList.add('pass-target-highlight');
         }
 
-        // 드래그 중에도 수비선과 가이드 위치를 실시간 갱신
+        // 드래그 중에도 수비선과 가이드/패턴 궤적 위치를 실시간 갱신
         calculateBoardState();
+        if (currentMode === 'pattern') renderPatternTrajectories();
 
         if (e.type === 'touchmove') e.preventDefault();
         return;
@@ -2607,15 +2866,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const p = boardPlayers.find(item => item.id === activeDragId);
         if (p) {
-          p.x = Math.max(50, Math.min(550, Math.round(pt.x)));
-          p.y = Math.max(60, Math.min(680, Math.round(pt.y)));
+          const minX = (currentMode === 'pattern') ? -65 : 50;
+          const maxX = (currentMode === 'pattern') ? 665 : 550;
+          const minY = (currentMode === 'pattern') ? -50 : 60;
+          const maxY = (currentMode === 'pattern')
+            ? (patternState.courtType === 'full' ? 1165 : 640)
+            : (currentBoardCourtType === 'full' ? 1060 : 540);
+          p.x = Math.max(minX, Math.min(maxX, Math.round(pt.x)));
+          p.y = Math.max(minY, Math.min(maxY, Math.round(pt.y)));
           updateBoardPositionsOnly();
+          if (currentMode === 'pattern') renderPatternTrajectories();
         }
         if (e.type === 'touchmove') e.preventDefault();
       }
     }
 
     function handleEnd(e) {
+      // [-1] 경유지 핸들 드래그 종료 처리
+      if (activeWaypointKey) {
+        activeWaypointKey = null;
+        document.querySelectorAll('.pattern-waypoint-handle.dragging').forEach(el => el.classList.remove('dragging'));
+        if (currentMode === 'pattern') {
+          markPatternStepDirty();
+          renderPatternTrajectories();
+        }
+        return;
+      }
+
       // [0] 농구공 드래그 종료 처리
       if (isDraggingBall) {
         isDraggingBall = false;
@@ -2625,10 +2902,11 @@ document.addEventListener('DOMContentLoaded', () => {
         // 모든 패스 타깃 하이라이트 해제
         document.querySelectorAll('.pass-target-highlight').forEach(el => el.classList.remove('pass-target-highlight'));
 
-        // 공을 놓은 위치에서 선수 마커(반경 45px 이내) 탐색
+        // 공을 놓은 위치에서 선수 마커(콘 제외, 반경 45px 이내) 탐색
         let nearest = null;
         let minDist = 45;
         boardPlayers.forEach(p => {
+          if (p.type === 'cone') return;
           const d = Math.hypot(p.x - boardBall.x, p.y - boardBall.y);
           if (d < minDist) {
             minDist = d;
@@ -2658,13 +2936,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
         updateBoardPositionsOnly();
         renderBoard();
+        if (currentMode === 'pattern') {
+          markPatternStepDirty();
+          renderPatternTrajectories();
+        }
         return;
       }
+
+      let didModify = false;
 
       // 회전 종료
       if (isRotating) {
         isRotating = false;
         activeRotateId = null;
+        didModify = true;
         document.body.classList.remove('board-rotating');
         document.querySelectorAll('.arrow-head-handle.grabbing').forEach(el => el.classList.remove('grabbing'));
         updateBoardPositionsOnly();
@@ -2674,10 +2959,16 @@ document.addEventListener('DOMContentLoaded', () => {
       if (activeDragId) {
         const el = document.getElementById(`bPlayer_${activeDragId}`);
         if (el) el.classList.remove('dragging');
+        if (hasMovedSignificantly) didModify = true;
 
         activeDragId = null;
         hasMovedSignificantly = false;
         updateBoardPositionsOnly();
+      }
+
+      if (currentMode === 'pattern' && didModify) {
+        markPatternStepDirty();
+        renderPatternTrajectories();
       }
     }
 
@@ -2690,9 +2981,22 @@ document.addEventListener('DOMContentLoaded', () => {
     window.addEventListener('touchend', handleEnd);
     window.addEventListener('touchcancel', handleEnd);
 
+    // 경유지 핸들 더블클릭 시 직선 경로로 초기화
+    svg.addEventListener('dblclick', (e) => {
+      if (currentMode !== 'pattern' || patternState.isPlaying) return;
+      const wpHandle = e.target.closest('.pattern-waypoint-handle');
+      if (wpHandle && wpHandle.dataset.wpKey) {
+        delete patternState.draftWaypoints[wpHandle.dataset.wpKey];
+        sfx.playClick();
+        markPatternStepDirty();
+        renderPatternTrajectories();
+      }
+    });
+
     // 마우스 휠 미세 회전 (보조 편의 기능)
     svg.addEventListener('wheel', (e) => {
-      if (currentMode !== 'board') return;
+      if (currentMode !== 'board' && currentMode !== 'pattern') return;
+      if (currentMode === 'pattern' && patternState.isPlaying) return;
       const target = e.target.closest('.draggable-player');
       const targetId = target ? target.dataset.id : selectedPlayerId;
       if (!targetId) return;
@@ -2705,6 +3009,7 @@ document.addEventListener('DOMContentLoaded', () => {
         p.angle = ((p.angle || 0) + delta + 360) % 360;
         p.hasCustomAngle = true;
         updateBoardPositionsOnly();
+        if (currentMode === 'pattern') markPatternStepDirty();
       }
     }, { passive: false });
   }
@@ -2795,6 +3100,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  if (boardHalfCourtBtn) {
+    boardHalfCourtBtn.addEventListener('click', () => {
+      if (currentBoardCourtType === 'half') return;
+      sfx.playClick();
+      currentBoardCourtType = 'half';
+      applyCourtLayout('board', 'half');
+    });
+  }
+
+  if (boardFullCourtBtn) {
+    boardFullCourtBtn.addEventListener('click', () => {
+      if (currentBoardCourtType === 'full') return;
+      sfx.playClick();
+      currentBoardCourtType = 'full';
+      applyCourtLayout('board', 'full');
+    });
+  }
+
   // 발자국 회전 버튼 이벤트 바인딩
   if (rotateLeftBtn) {
     rotateLeftBtn.addEventListener('click', () => {
@@ -2837,6 +3160,1265 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   setupBoardDragListeners();
+
+  // ================= 5-2. 패턴 연습 전술 플레이 메이커 엔진 =================
+  let patternState = {
+    title: "나만의 전술 패턴",
+    courtType: 'half', // 'half' | 'full'
+    currentStepIndex: 0,
+    isPlaying: false,
+    isDirty: false,
+    playTimer: null,
+    animRafId: null,
+    draftWaypoints: {}, // 현재 편집 중인 단계의 이동 포지션(경유지) { [playerId | '__ball__']: {x, y} }
+    steps: []
+  };
+
+  function applyCourtLayout(mode, courtType = 'half') {
+    if (!courtSvgEl) return;
+    const isFull = (courtType === 'full');
+    if (mode === 'pattern') {
+      courtSvgEl.setAttribute('viewBox', isFull ? '-100 -85 800 1290' : '-100 -85 800 760');
+      if (courtWrapperEl) {
+        courtWrapperEl.classList.toggle('full-court-mode', isFull);
+        courtWrapperEl.classList.remove('full-court-board-mode');
+      }
+      if (courtOuterApron) {
+        courtOuterApron.style.display = 'block';
+        courtOuterApron.setAttribute('height', isFull ? '1310' : '780');
+      }
+      if (courtWoodFloor) courtWoodFloor.setAttribute('height', isFull ? '1120' : '585');
+      if (courtOuterLine) courtOuterLine.setAttribute('height', isFull ? '1070' : '535');
+      if (fullCourtBottomGroup) fullCourtBottomGroup.style.display = isFull ? 'block' : 'none';
+
+      if (patternHalfCourtBtn) patternHalfCourtBtn.classList.toggle('active', !isFull);
+      if (patternFullCourtBtn) patternFullCourtBtn.classList.toggle('active', isFull);
+    } else if (mode === 'board') {
+      courtSvgEl.setAttribute('viewBox', isFull ? '0 0 600 1120' : '0 0 600 585');
+      if (courtWrapperEl) {
+        courtWrapperEl.classList.remove('full-court-mode');
+        courtWrapperEl.classList.toggle('full-court-board-mode', isFull);
+      }
+      if (courtOuterApron) courtOuterApron.style.display = 'none';
+      if (courtWoodFloor) courtWoodFloor.setAttribute('height', isFull ? '1120' : '585');
+      if (courtOuterLine) courtOuterLine.setAttribute('height', isFull ? '1070' : '535');
+      if (fullCourtBottomGroup) fullCourtBottomGroup.style.display = isFull ? 'block' : 'none';
+
+      if (boardHalfCourtBtn) boardHalfCourtBtn.classList.toggle('active', !isFull);
+      if (boardFullCourtBtn) boardFullCourtBtn.classList.toggle('active', isFull);
+    } else {
+      courtSvgEl.setAttribute('viewBox', '0 0 600 585');
+      if (courtWrapperEl) {
+        courtWrapperEl.classList.remove('full-court-mode');
+        courtWrapperEl.classList.remove('full-court-board-mode');
+      }
+      if (courtOuterApron) courtOuterApron.style.display = 'none';
+      if (courtWoodFloor) courtWoodFloor.setAttribute('height', '585');
+      if (courtOuterLine) courtOuterLine.setAttribute('height', '535');
+      if (fullCourtBottomGroup) fullCourtBottomGroup.style.display = 'none';
+    }
+  }
+
+  function getNextEntityNumber(type) {
+    const used = new Set(
+      boardPlayers
+        .filter(p => p.type === type)
+        .map(p => parseInt(p.number, 10))
+        .filter(n => !isNaN(n) && n > 0)
+    );
+    let n = 1;
+    while (used.has(n)) n++;
+    return String(n);
+  }
+
+  function getDefaultPatternPreset() {
+    return {
+      title: "기본 픽앤롤 (Pick & Roll)",
+      steps: [
+        {
+          saved: true,
+          waypoints: {},
+          players: [
+            { id: 'att_1', type: 'att', hasBall: true, x: 270, y: 460, angle: 0, number: '1', label: '볼핸들러 1' },
+            { id: 'att_2', type: 'att', hasBall: false, x: 370, y: 390, angle: 90, number: '4', label: '스크리너 4' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 270, y: 390, angle: 180, number: '2', label: '가드 수비 2' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 370, y: 320, angle: 180, number: '5', label: '빅맨 수비 5' }
+          ],
+          ball: { x: 270, y: 460, holderId: 'att_1' }
+        },
+        {
+          saved: true,
+          waypoints: {
+            att_1: { x: 345, y: 435 } // 스크린 바깥쪽을 돌아 돌파하는 곡선 이동 포지션
+          },
+          players: [
+            { id: 'att_1', type: 'att', hasBall: true, x: 360, y: 350, angle: 30, number: '1', label: '볼핸들러 1' },
+            { id: 'att_2', type: 'att', hasBall: false, x: 310, y: 395, angle: 90, number: '4', label: '스크리너 4' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 300, y: 380, angle: 160, number: '2', label: '가드 수비 2' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 350, y: 280, angle: 180, number: '5', label: '빅맨 수비 5' }
+          ],
+          ball: { x: 360, y: 350, holderId: 'att_1' }
+        },
+        {
+          saved: true,
+          waypoints: {
+            att_2: { x: 280, y: 295 } // 안쪽으로 파고드는 롤(Roll) 이동 포지션
+          },
+          players: [
+            { id: 'att_1', type: 'att', hasBall: false, x: 390, y: 310, angle: 15, number: '1', label: '볼핸들러 1' },
+            { id: 'att_2', type: 'att', hasBall: true, x: 300, y: 190, angle: 0, number: '4', label: '스크리너 4' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 365, y: 295, angle: 150, number: '2', label: '가드 수비 2' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 325, y: 195, angle: 180, number: '5', label: '빅맨 수비 5' }
+          ],
+          ball: { x: 300, y: 190, holderId: 'att_2' }
+        }
+      ]
+    };
+  }
+
+  const PRESET_PATTERNS = {
+    pnr: getDefaultPatternPreset(),
+    give_go: {
+      title: "기브앤고 (Give & Go)",
+      steps: [
+        {
+          saved: true,
+          waypoints: {},
+          players: [
+            { id: 'att_1', type: 'att', hasBall: true, x: 300, y: 460, angle: 0, number: '7', label: '탑 가드 7' },
+            { id: 'att_2', type: 'att', hasBall: false, x: 440, y: 390, angle: -25, number: '9', label: '윙 슈터 9' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 300, y: 390, angle: 180, number: '3', label: '가드 수비 3' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 400, y: 340, angle: 155, number: '5', label: '윙 수비 5' }
+          ],
+          ball: { x: 300, y: 460, holderId: 'att_1' }
+        },
+        {
+          saved: true,
+          waypoints: {
+            att_1: { x: 255, y: 395 } // 왼쪽으로 페인트 후 안쪽 컷인
+          },
+          players: [
+            { id: 'att_1', type: 'att', hasBall: false, x: 330, y: 340, angle: 45, number: '7', label: '탑 가드 7' },
+            { id: 'att_2', type: 'att', hasBall: true, x: 440, y: 390, angle: -25, number: '9', label: '윙 슈터 9' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 320, y: 360, angle: 150, number: '3', label: '가드 수비 3' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 410, y: 350, angle: 155, number: '5', label: '윙 수비 5' }
+          ],
+          ball: { x: 440, y: 390, holderId: 'att_2' }
+        },
+        {
+          saved: true,
+          waypoints: {},
+          players: [
+            { id: 'att_1', type: 'att', hasBall: true, x: 300, y: 170, angle: 0, number: '7', label: '탑 가드 7' },
+            { id: 'att_2', type: 'att', hasBall: false, x: 430, y: 370, angle: -30, number: '9', label: '윙 슈터 9' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 320, y: 220, angle: 180, number: '3', label: '가드 수비 3' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 390, y: 320, angle: 160, number: '5', label: '윙 수비 5' }
+          ],
+          ball: { x: 300, y: 170, holderId: 'att_1' }
+        }
+      ]
+    },
+    backdoor: {
+      title: "백도어 컷 (Backdoor Cut)",
+      steps: [
+        {
+          saved: true,
+          waypoints: {},
+          players: [
+            { id: 'att_1', type: 'att', hasBall: true, x: 260, y: 460, angle: 0, number: '1', label: '탑 패서 1' },
+            { id: 'att_2', type: 'att', hasBall: false, x: 450, y: 410, angle: -30, number: '8', label: '윙 공격 8' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 260, y: 390, angle: 180, number: '2', label: '가드 수비 2' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 410, y: 380, angle: 140, number: '6', label: '디나이 수비 6' }
+          ],
+          ball: { x: 260, y: 460, holderId: 'att_1' }
+        },
+        {
+          saved: true,
+          waypoints: {
+            att_2: { x: 485, y: 300 } // 외곽 쪽으로 살짝 돌아 등 뒤 백도어 침투
+          },
+          players: [
+            { id: 'att_1', type: 'att', hasBall: false, x: 260, y: 460, angle: 0, number: '1', label: '탑 패서 1' },
+            { id: 'att_2', type: 'att', hasBall: true, x: 360, y: 190, angle: -60, number: '8', label: '윙 공격 8' },
+            { id: 'def_1', type: 'def', isPlayer: true, x: 260, y: 390, angle: 180, number: '2', label: '가드 수비 2' },
+            { id: 'def_2', type: 'def', isPlayer: false, x: 420, y: 310, angle: 120, number: '6', label: '디나이 수비 6' }
+          ],
+          ball: { x: 360, y: 190, holderId: 'att_2' }
+        }
+      ]
+    }
+  };
+
+  // 2차 베지어 곡선이 t=0.5에서 정확히 경유지 M(mx, my)을 통과하도록 제어점 Pc 계산
+  function getBezierControlPoint(x1, y1, mx, my, x2, y2) {
+    return {
+      cx: 2 * mx - 0.5 * x1 - 0.5 * x2,
+      cy: 2 * my - 0.5 * y1 - 0.5 * y2
+    };
+  }
+
+  function evalQuadBezier(x1, y1, cx, cy, x2, y2, t) {
+    const inv = 1 - t;
+    return {
+      x: inv * inv * x1 + 2 * inv * t * cx + t * t * x2,
+      y: inv * inv * y1 + 2 * inv * t * cy + t * t * y2
+    };
+  }
+
+  function lerpAngle(a1, a2, t) {
+    let diff = ((a2 - a1 + 540) % 360) - 180;
+    return a1 + diff * t;
+  }
+
+  function initPatternMode() {
+    if (autoOpenGuideTimer) clearTimeout(autoOpenGuideTimer);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+
+    // 퀴즈용 SVG 요소들 숨기기
+    if (attackerMarker) attackerMarker.style.display = 'none';
+    if (defenseAxisLine) defenseAxisLine.classList.remove('visible');
+    if (otherPlayersGroup) otherPlayersGroup.innerHTML = '';
+    if (defenseCandidatesGroup) defenseCandidatesGroup.classList.add('hidden');
+    if (feedbackToast) feedbackToast.classList.add('hidden');
+    if (guideModal) guideModal.classList.add('hidden');
+    hideCandidateTooltip();
+
+    const bubble = document.getElementById('clickMeBubble');
+    if (bubble) bubble.style.display = 'none';
+
+    // 전술판 레이어 보이기
+    if (boardDragLayer) boardDragLayer.classList.remove('hidden');
+
+    // 초기 패턴 데이터 없으면 직접 만들기용 1단계/2단계 기본 배치로 시작 (예시 전술은 상단 셀렉트에서 불러오기 가능)
+    if (!patternState.steps || patternState.steps.length === 0) {
+      const basePlayers = [
+        { id: 'att_1', type: 'att', hasBall: true, x: 300, y: 460, angle: 0, number: '1', label: '공격 1' },
+        { id: 'def_1', type: 'def', isPlayer: true, x: 300, y: 380, angle: 180, number: '1', label: '수비 1' }
+      ];
+      const baseBall = { x: 300, y: 460, holderId: 'att_1' };
+      patternState.title = '나만의 전술 패턴';
+      patternState.steps = [
+        { saved: false, waypoints: {}, players: JSON.parse(JSON.stringify(basePlayers)), ball: JSON.parse(JSON.stringify(baseBall)) },
+        { saved: false, waypoints: {}, players: JSON.parse(JSON.stringify(basePlayers)), ball: JSON.parse(JSON.stringify(baseBall)) }
+      ];
+    }
+
+    stopPatternPlay();
+    loadPatternStep(0);
+    updateSavedPatternCount();
+  }
+
+  function markPatternStepDirty() {
+    if (currentMode !== 'pattern' || patternState.isPlaying) return;
+    patternState.isDirty = true;
+    renderPatternStepsList();
+    updatePatternStatusMsg();
+  }
+
+  // 명시적 단계별 저장 함수 ("1단계 저장", "2단계 저장" ...)
+  function savePatternStep(targetIdx) {
+    if (currentMode !== 'pattern') return;
+    if (patternState.isPlaying) stopPatternPlay();
+    if (!patternState.steps || !patternState.steps[targetIdx]) return;
+
+    const step = patternState.steps[targetIdx];
+    step.players = JSON.parse(JSON.stringify(boardPlayers));
+    step.ball = JSON.parse(JSON.stringify(boardBall));
+    step.waypoints = JSON.parse(JSON.stringify(patternState.draftWaypoints || {}));
+    step.saved = true;
+
+    // 추가/삭제된 선수 및 콘을 다음 단계에도 일관되게 동기화
+    const currentIdSet = new Set(step.players.map(p => p.id));
+    for (let i = targetIdx + 1; i < patternState.steps.length; i++) {
+      const nextStep = patternState.steps[i];
+      if (!nextStep.saved) {
+        // 아직 저장되지 않은 다음 단계는 방금 저장한 위치를 그대로 이어받음
+        nextStep.players = JSON.parse(JSON.stringify(step.players));
+        nextStep.ball = JSON.parse(JSON.stringify(step.ball));
+      } else {
+        // 이미 저장된 다음 단계: 삭제된 항목 제거 & 새로 추가된 항목 보충
+        nextStep.players = nextStep.players.filter(np => currentIdSet.has(np.id));
+        if (nextStep.ball && nextStep.ball.holderId && !currentIdSet.has(nextStep.ball.holderId)) {
+          nextStep.ball.holderId = null;
+        }
+        if (nextStep.waypoints) {
+          Object.keys(nextStep.waypoints).forEach(k => {
+            if (k !== '__ball__' && !currentIdSet.has(k)) delete nextStep.waypoints[k];
+          });
+        }
+        step.players.forEach(p => {
+          if (!nextStep.players.some(np => np.id === p.id)) {
+            nextStep.players.push(JSON.parse(JSON.stringify(p)));
+          }
+        });
+      }
+    }
+
+    patternState.currentStepIndex = targetIdx;
+    patternState.isDirty = false;
+
+    sfx.playCorrect();
+    renderPatternStepsList();
+    renderPatternTrajectories();
+
+    if (patternStatusMsg) {
+      const nextNum = targetIdx + 2;
+      if (targetIdx + 1 < patternState.steps.length) {
+        patternStatusMsg.innerHTML = `✅ <strong>${targetIdx + 1}단계 저장 완료!</strong> 이제 <strong>[${nextNum}단계]</strong>를 눌러 선수들을 이동시키고 <strong>[${nextNum}단계 저장]</strong>을 눌러보세요!`;
+      } else {
+        patternStatusMsg.innerHTML = `✅ <strong>${targetIdx + 1}단계 저장 완료!</strong> <strong>[▶ 플레이]</strong>로 움직임을 확인하거나 <strong>[+ 단계 추가]</strong>로 다음 움직임을 이어가세요!`;
+      }
+    }
+  }
+
+  function loadPatternStep(stepIndex) {
+    if (!patternState.steps || patternState.steps.length === 0) return;
+    patternState.currentStepIndex = Math.max(0, Math.min(patternState.steps.length - 1, stepIndex));
+    const step = patternState.steps[patternState.currentStepIndex];
+
+    // 아직 저장되지 않은 2단계 이상을 클릭하면, 직전 단계(예: 1단계 저장 자리)의 위치 포지션부터 그대로 시작!
+    if (patternState.currentStepIndex > 0 && !step.saved) {
+      const prevStep = patternState.steps[patternState.currentStepIndex - 1];
+      if (prevStep) {
+        step.players = JSON.parse(JSON.stringify(prevStep.players));
+        step.ball = JSON.parse(JSON.stringify(prevStep.ball));
+        step.waypoints = {};
+      }
+    }
+
+    boardPlayers = JSON.parse(JSON.stringify(step.players));
+    boardBall = JSON.parse(JSON.stringify(step.ball));
+    patternState.draftWaypoints = JSON.parse(JSON.stringify(step.waypoints || {}));
+    patternState.isDirty = false;
+    selectedPlayerId = boardPlayers[0] ? boardPlayers[0].id : null;
+
+    renderBoard();
+    renderPatternStepsList();
+    renderPatternTrajectories();
+    updatePatternStatusMsg();
+    updatePatternEntityCounts();
+  }
+
+  function updatePatternEntityCounts() {
+    const attCnt = boardPlayers.filter(p => p.type === 'att').length;
+    const defCnt = boardPlayers.filter(p => p.type === 'def').length;
+    const coneCnt = boardPlayers.filter(p => p.type === 'cone').length;
+
+    if (patternAttCount) patternAttCount.innerText = attCnt;
+    if (patternDefCount) patternDefCount.innerText = defCnt;
+    if (patternConeCount) patternConeCount.innerText = coneCnt;
+
+    if (patternDelAttBtn) patternDelAttBtn.disabled = (attCnt === 0);
+    if (patternDelDefBtn) patternDelDefBtn.disabled = (defCnt === 0);
+    if (patternDelConeBtn) patternDelConeBtn.disabled = (coneCnt === 0);
+  }
+
+  function removePatternEntity(type) {
+    if (patternState.isPlaying) stopPatternPlay();
+    const ofType = boardPlayers.filter(p => p.type === type);
+    if (ofType.length === 0) return;
+
+    sfx.playClick();
+    // 현재 선택된 항목이 해당 타입이면 그 항목을 삭제, 아니면 가장 마지막에 추가된 항목 삭제
+    let targetItem = ofType.find(p => p.id === selectedPlayerId) || ofType[ofType.length - 1];
+    boardPlayers = boardPlayers.filter(p => p.id !== targetItem.id);
+
+    // 삭제된 선수가 공을 들고 있었다면 남은 선수에게 넘기거나 코트에 내려놓음
+    if (boardBall && boardBall.holderId === targetItem.id) {
+      const fallback = boardPlayers.find(p => p.type === 'att') || boardPlayers.find(p => p.type === 'def');
+      if (fallback) {
+        boardBall.holderId = fallback.id;
+        boardBall.x = fallback.x;
+        boardBall.y = fallback.y;
+        boardPlayers.forEach(p => p.hasBall = (p.id === fallback.id));
+      } else {
+        boardBall.holderId = null;
+      }
+    }
+
+    if (patternState.draftWaypoints && patternState.draftWaypoints[targetItem.id]) {
+      delete patternState.draftWaypoints[targetItem.id];
+    }
+
+    selectedPlayerId = boardPlayers[0] ? boardPlayers[0].id : null;
+    renderBoard();
+    renderPatternTrajectories();
+    updatePatternEntityCounts();
+    markPatternStepDirty();
+  }
+
+  function renderPatternStepsList() {
+    if (!patternStepsList) return;
+    patternStepsList.innerHTML = '';
+
+    patternState.steps.forEach((step, idx) => {
+      const isActive = (idx === patternState.currentStepIndex);
+      const isUnsaved = isActive && (patternState.isDirty || !step.saved);
+
+      const group = document.createElement('div');
+      group.className = `pattern-step-group ${isActive ? 'active' : ''} ${isUnsaved ? 'unsaved' : ''}`;
+
+      // 1) 단계 선택 버튼 (예: "1단계 ✓")
+      const stepBtn = document.createElement('button');
+      stepBtn.className = 'pattern-step-btn';
+      const statusMark = isUnsaved ? '●' : (step.saved ? '✓' : '');
+      stepBtn.innerText = `${idx + 1}단계${statusMark ? ' ' + statusMark : ''}`;
+      stepBtn.title = `${idx + 1}단계 위치 불러오기 및 편집`;
+      stepBtn.addEventListener('click', () => {
+        if (patternState.isPlaying) stopPatternPlay();
+        sfx.playClick();
+        loadPatternStep(idx);
+      });
+
+      // 2) 각 단계 전용 저장 버튼 (예: "💾 1단계 저장")
+      const saveBtn = document.createElement('button');
+      saveBtn.className = 'pattern-step-save-btn';
+      saveBtn.innerText = `💾 ${idx + 1}단계 저장`;
+      saveBtn.title = `현재 코트 배치와 이동 포지션을 ${idx + 1}단계로 저장`;
+      saveBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        savePatternStep(idx);
+      });
+
+      group.appendChild(stepBtn);
+      group.appendChild(saveBtn);
+      patternStepsList.appendChild(group);
+    });
+
+    if (deletePatternStepBtn) {
+      deletePatternStepBtn.style.display = (patternState.steps.length > 1) ? 'inline-block' : 'none';
+    }
+  }
+
+  function renderPatternTrajectories(overrideStepIdx = null) {
+    if (!patternTrajectoryGroup) return;
+    patternTrajectoryGroup.innerHTML = '';
+
+    const stepIdx = (overrideStepIdx !== null) ? overrideStepIdx : patternState.currentStepIndex;
+    if (currentMode !== 'pattern' || stepIdx <= 0) return;
+
+    const prevStep = patternState.steps[stepIdx - 1];
+    if (!prevStep) return;
+
+    // 편집 중이면 현재 코트의 실시간 좌표(boardPlayers / boardBall / draftWaypoints) 사용, 재생 중이면 저장된 단계 사용
+    const isEditing = (overrideStepIdx === null && !patternState.isPlaying);
+    const currPlayers = isEditing ? boardPlayers : patternState.steps[stepIdx].players;
+    const currBall = isEditing ? boardBall : patternState.steps[stepIdx].ball;
+    const waypoints = isEditing ? (patternState.draftWaypoints || {}) : (patternState.steps[stepIdx].waypoints || {});
+
+    // 1. 선수 이동 곡선 궤적 & 이동 포지션(경유지) 핸들
+    currPlayers.forEach(pCurr => {
+      const pPrev = prevStep.players.find(p => p.id === pCurr.id);
+      if (!pPrev) return;
+
+      const dist = Math.hypot(pCurr.x - pPrev.x, pCurr.y - pPrev.y);
+      if (dist <= 15) return;
+
+      const isAtt = (pCurr.type === 'att');
+      const isCone = (pCurr.type === 'cone');
+      const color = isCone ? '#f59e0b' : (isAtt ? '#ef4444' : '#3b82f6');
+      const wp = waypoints[pCurr.id];
+      const mx = wp ? wp.x : Math.round((pPrev.x + pCurr.x) / 2);
+      const my = wp ? wp.y : Math.round((pPrev.y + pCurr.y) / 2);
+      const { cx, cy } = getBezierControlPoint(pPrev.x, pPrev.y, mx, my, pCurr.x, pCurr.y);
+
+      // 곡선 이동 화살표
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${pPrev.x} ${pPrev.y} Q ${cx} ${cy} ${pCurr.x} ${pCurr.y}`);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', color);
+      path.setAttribute('stroke-width', '3.2');
+      path.setAttribute('stroke-dasharray', '6 4');
+      path.setAttribute('opacity', '0.82');
+      path.setAttribute('class', 'pattern-path-line');
+      path.setAttribute('marker-end', `url(${isAtt ? '#dirArrowRed' : '#dirArrowBlue'})`);
+      patternTrajectoryGroup.appendChild(path);
+
+      // 이전 단계 시작 위치 잔상 원
+      const ghostCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      ghostCircle.setAttribute('cx', pPrev.x.toString());
+      ghostCircle.setAttribute('cy', pPrev.y.toString());
+      ghostCircle.setAttribute('r', '14');
+      ghostCircle.setAttribute('fill', 'none');
+      ghostCircle.setAttribute('stroke', color);
+      ghostCircle.setAttribute('stroke-width', '1.8');
+      ghostCircle.setAttribute('stroke-dasharray', '3 2');
+      ghostCircle.setAttribute('opacity', '0.5');
+      patternTrajectoryGroup.appendChild(ghostCircle);
+
+      // 편집 모드일 때: 드래그 가능한 '이동 포지션(경유지)' 핸들 표시
+      if (isEditing) {
+        const handleG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        handleG.setAttribute('class', 'pattern-waypoint-handle');
+        handleG.setAttribute('data-wp-key', pCurr.id);
+        handleG.setAttribute('transform', `translate(${mx}, ${my})`);
+
+        const titleEl = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+        titleEl.textContent = '드래그하여 이동 포지션(곡선 경로)을 조절하세요! (더블클릭 시 직선 초기화)';
+        handleG.appendChild(titleEl);
+
+        const hitCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        hitCircle.setAttribute('cx', '0');
+        hitCircle.setAttribute('cy', '0');
+        hitCircle.setAttribute('r', '16');
+        hitCircle.setAttribute('fill', 'rgba(0,0,0,0.001)');
+        handleG.appendChild(hitCircle);
+
+        const badgeCircle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        badgeCircle.setAttribute('cx', '0');
+        badgeCircle.setAttribute('cy', '0');
+        badgeCircle.setAttribute('r', wp ? '10' : '8.5');
+        badgeCircle.setAttribute('fill', wp ? '#f59e0b' : '#ffffff');
+        badgeCircle.setAttribute('stroke', color);
+        badgeCircle.setAttribute('stroke-width', '2.4');
+        handleG.appendChild(badgeCircle);
+
+        const iconText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        iconText.setAttribute('x', '0');
+        iconText.setAttribute('y', '3.5');
+        iconText.setAttribute('text-anchor', 'middle');
+        iconText.setAttribute('font-size', '10');
+        iconText.setAttribute('font-weight', 'bold');
+        iconText.setAttribute('fill', wp ? '#ffffff' : color);
+        iconText.setAttribute('pointer-events', 'none');
+        iconText.textContent = '✦';
+        handleG.appendChild(iconText);
+
+        patternTrajectoryGroup.appendChild(handleG);
+      }
+    });
+
+    // 2. 공 이동(패스) 궤적 화살표 (소유자가 바뀌었거나 독립 볼이 이동했을 때)
+    if (prevStep.ball && currBall) {
+      const sameHolder = (prevStep.ball.holderId && prevStep.ball.holderId === currBall.holderId);
+      const ballDist = Math.hypot(currBall.x - prevStep.ball.x, currBall.y - prevStep.ball.y);
+      if (!sameHolder && ballDist > 25) {
+        const wpBall = waypoints['__ball__'];
+        const bmx = wpBall ? wpBall.x : Math.round((prevStep.ball.x + currBall.x) / 2);
+        const bmy = wpBall ? wpBall.y : Math.round((prevStep.ball.y + currBall.y) / 2);
+        const { cx, cy } = getBezierControlPoint(prevStep.ball.x, prevStep.ball.y, bmx, bmy, currBall.x, currBall.y);
+
+        const ballPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        ballPath.setAttribute('d', `M ${prevStep.ball.x} ${prevStep.ball.y} Q ${cx} ${cy} ${currBall.x} ${currBall.y}`);
+        ballPath.setAttribute('fill', 'none');
+        ballPath.setAttribute('stroke', '#ea580c');
+        ballPath.setAttribute('stroke-width', '3.5');
+        ballPath.setAttribute('stroke-dasharray', '6 3');
+        ballPath.setAttribute('opacity', '0.88');
+        ballPath.setAttribute('class', 'pattern-path-line');
+        patternTrajectoryGroup.appendChild(ballPath);
+
+        if (isEditing) {
+          const bHandle = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          bHandle.setAttribute('class', 'pattern-waypoint-handle');
+          bHandle.setAttribute('data-wp-key', '__ball__');
+          bHandle.setAttribute('transform', `translate(${bmx}, ${bmy})`);
+
+          const hit = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          hit.setAttribute('r', '15');
+          hit.setAttribute('fill', 'rgba(0,0,0,0.001)');
+          bHandle.appendChild(hit);
+
+          const c = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+          c.setAttribute('r', '8.5');
+          c.setAttribute('fill', wpBall ? '#ea580c' : '#fff7ed');
+          c.setAttribute('stroke', '#ea580c');
+          c.setAttribute('stroke-width', '2.2');
+          bHandle.appendChild(c);
+
+          const t = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+          t.setAttribute('y', '3.5');
+          t.setAttribute('text-anchor', 'middle');
+          t.setAttribute('font-size', '9.5');
+          t.setAttribute('fill', wpBall ? '#ffffff' : '#ea580c');
+          t.setAttribute('pointer-events', 'none');
+          t.textContent = '🏀';
+          bHandle.appendChild(t);
+
+          patternTrajectoryGroup.appendChild(bHandle);
+        }
+      }
+    }
+  }
+
+  function updatePatternStatusMsg() {
+    if (!patternStatusMsg) return;
+    const cur = patternState.currentStepIndex + 1;
+    const curStep = patternState.steps[patternState.currentStepIndex];
+
+    if (patternState.isDirty || (curStep && !curStep.saved)) {
+      patternStatusMsg.innerHTML = `✏️ <strong>${cur}단계 수정 중</strong> — 배치를 마쳤으면 <strong>[💾 ${cur}단계 저장]</strong> 버튼을 꼭 눌러 저장하세요!${cur > 1 ? ' (점선 위 <strong>✦</strong>를 드래그하면 이동 경로도 바꿀 수 있어요)' : ''}`;
+    } else if (cur === 1) {
+      patternStatusMsg.innerHTML = `💡 <strong>1단계 (시작 위치)</strong>: 선수와 공을 놓고 <strong>[💾 1단계 저장]</strong> ➔ 다음으로 <strong>[2단계]</strong>를 눌러 이동 위치를 정하세요!`;
+    } else {
+      patternStatusMsg.innerHTML = `📍 <strong>${cur}단계</strong>: 선수 이동 후 점선 위 <strong>✦ 핸들</strong>을 드래그해 이동 포지션(경로)을 정하고 <strong>[💾 ${cur}단계 저장]</strong>을 누르세요!`;
+    }
+  }
+
+  // 곡선 위에서도 처음부터 끝까지 완전히 일정한 등속으로 이동하기 위한 호길이(Arc-Length) 보간 유틸
+  function buildBezierArcTable(x1, y1, cx, cy, x2, y2, samples = 24) {
+    const pts = [];
+    const lens = [0];
+    let total = 0;
+    let prev = { x: x1, y: y1 };
+    pts.push(prev);
+    for (let i = 1; i <= samples; i++) {
+      const u = i / samples;
+      const cur = evalQuadBezier(x1, y1, cx, cy, x2, y2, u);
+      total += Math.hypot(cur.x - prev.x, cur.y - prev.y);
+      pts.push(cur);
+      lens.push(total);
+      prev = cur;
+    }
+    return { pts, lens, total };
+  }
+
+  function sampleArcTable(table, fraction) {
+    if (table.total <= 0.001) return table.pts[table.pts.length - 1];
+    const targetLen = Math.max(0, Math.min(1, fraction)) * table.total;
+    for (let i = 1; i < table.lens.length; i++) {
+      if (table.lens[i] >= targetLen) {
+        const segLen = table.lens[i] - table.lens[i - 1];
+        const segRatio = segLen > 0 ? (targetLen - table.lens[i - 1]) / segLen : 0;
+        const a = table.pts[i - 1];
+        const b = table.pts[i];
+        return {
+          x: a.x + (b.x - a.x) * segRatio,
+          y: a.y + (b.y - a.y) * segRatio
+        };
+      }
+    }
+    return table.pts[table.pts.length - 1];
+  }
+
+  // 전체 단계(1단계 ➔ N단계)를 멈춤 없이 하나의 연속 requestAnimationFrame 타임라인으로 등속 재생
+  function startPatternPlay() {
+    if (patternState.steps.length < 2) {
+      alert("움직임을 보려면 [+ 단계 추가]를 눌러 2단계 이상 만들어주세요!");
+      return;
+    }
+    if (patternState.isDirty) {
+      const saveNow = confirm(`현재 ${patternState.currentStepIndex + 1}단계에 저장하지 않은 변경사항이 있습니다.\n지금 저장하고 플레이할까요?`);
+      if (saveNow) {
+        savePatternStep(patternState.currentStepIndex);
+      }
+    }
+
+    stopPatternPlay();
+    sfx.playClick();
+    patternState.isPlaying = true;
+    patternPlayBtn.classList.add('playing');
+    patternPlayBtn.querySelector('.icon').innerText = '⏸';
+    patternPlayBtn.querySelector('.label').innerText = '정지';
+
+    // 1. 모든 단계에 등장하는 선수/콘을 1단계 기준으로 한 번만 SVG 렌더링 (중간 DOM 재생성 제거)
+    const firstStep = patternState.steps[0];
+    boardPlayers = JSON.parse(JSON.stringify(firstStep.players));
+    boardBall = JSON.parse(JSON.stringify(firstStep.ball));
+    patternState.steps.forEach(st => {
+      st.players.forEach(sp => {
+        if (!boardPlayers.some(p => p.id === sp.id)) {
+          boardPlayers.push(JSON.parse(JSON.stringify(sp)));
+        }
+      });
+    });
+
+    patternState.currentStepIndex = 0;
+    renderBoard();
+    renderPatternStepsList();
+    if (patternTrajectoryGroup) patternTrajectoryGroup.innerHTML = '';
+
+    // 2. 모든 구간(step i -> step i+1)의 호길이 테이블과 연속 타임라인 사전 계산
+    const segments = [];
+    let cursorMs = 0;
+    const SPEED_MS_PER_PX = 5.2; // 약 192px/초의 균일한 등속
+
+    for (let i = 0; i < patternState.steps.length - 1; i++) {
+      const fromStep = patternState.steps[i];
+      const toStep = patternState.steps[i + 1];
+      const waypoints = toStep.waypoints || {};
+      const arcTables = {};
+      let maxDist = 0;
+
+      boardPlayers.forEach(p => {
+        const pFrom = fromStep.players.find(item => item.id === p.id) || p;
+        const pTo = toStep.players.find(item => item.id === p.id) || pFrom;
+        const wp = waypoints[p.id];
+        if (wp) {
+          const { cx, cy } = getBezierControlPoint(pFrom.x, pFrom.y, wp.x, wp.y, pTo.x, pTo.y);
+          const table = buildBezierArcTable(pFrom.x, pFrom.y, cx, cy, pTo.x, pTo.y);
+          arcTables[p.id] = table;
+          if (table.total > maxDist) maxDist = table.total;
+        } else {
+          const d = Math.hypot(pTo.x - pFrom.x, pTo.y - pFrom.y);
+          if (d > maxDist) maxDist = d;
+        }
+      });
+
+      const sameHolder = (fromStep.ball.holderId && fromStep.ball.holderId === toStep.ball.holderId);
+      let ballArcTable = null;
+      if (!sameHolder) {
+        const wpBall = waypoints['__ball__'];
+        if (wpBall) {
+          const { cx, cy } = getBezierControlPoint(fromStep.ball.x, fromStep.ball.y, wpBall.x, wpBall.y, toStep.ball.x, toStep.ball.y);
+          ballArcTable = buildBezierArcTable(fromStep.ball.x, fromStep.ball.y, cx, cy, toStep.ball.x, toStep.ball.y);
+          if (ballArcTable.total > maxDist) maxDist = ballArcTable.total;
+        } else {
+          const bd = Math.hypot(toStep.ball.x - fromStep.ball.x, toStep.ball.y - fromStep.ball.y);
+          if (bd > maxDist) maxDist = bd;
+        }
+      }
+
+      // 이동이 있으면 거리에 정확히 비례하는 시간(최소 150ms), 이동이 전혀 없는 구간만 300ms
+      const durationMs = maxDist > 1 ? Math.max(150, Math.round(maxDist * SPEED_MS_PER_PX)) : 300;
+      segments.push({
+        fromIdx: i,
+        toIdx: i + 1,
+        fromStep,
+        toStep,
+        arcTables,
+        sameHolder,
+        ballArcTable,
+        startMs: cursorMs,
+        endMs: cursorMs + durationMs,
+        durationMs
+      });
+      cursorMs += durationMs;
+    }
+
+    const totalDurationMs = cursorMs;
+    let lastActiveSegIdx = -1;
+    const playStartTime = performance.now();
+
+    function tick(now) {
+      if (!patternState.isPlaying) return;
+      const elapsed = now - playStartTime;
+
+      // 현재 시각에 해당하는 구간 탐색 (구간 간 지연 0ms — 완전 연속 연결)
+      let segIdx = segments.length - 1;
+      for (let i = 0; i < segments.length; i++) {
+        if (elapsed < segments[i].endMs) {
+          segIdx = i;
+          break;
+        }
+      }
+      const seg = segments[segIdx];
+
+      // 구간이 바뀔 때만 단계 하이라이트/안내문/궤적 가볍게 갱신
+      if (segIdx !== lastActiveSegIdx) {
+        lastActiveSegIdx = segIdx;
+        patternState.currentStepIndex = seg.toIdx;
+        renderPatternStepsList();
+        renderPatternTrajectories(seg.toIdx);
+        if (patternStatusMsg) {
+          patternStatusMsg.innerHTML = `▶️ <strong>${seg.fromIdx + 1}단계 ➔ ${seg.toIdx + 1}단계</strong> 연속 재생 중...`;
+        }
+      }
+
+      const t = Math.max(0, Math.min(1, (elapsed - seg.startMs) / seg.durationMs));
+      const { fromStep, toStep, arcTables, sameHolder, ballArcTable } = seg;
+
+      boardPlayers.forEach(p => {
+        const pFrom = fromStep.players.find(item => item.id === p.id) || p;
+        const pTo = toStep.players.find(item => item.id === p.id) || pFrom;
+        const table = arcTables[p.id];
+
+        if (table) {
+          const pos = sampleArcTable(table, t);
+          p.x = pos.x;
+          p.y = pos.y;
+        } else {
+          p.x = pFrom.x + (pTo.x - pFrom.x) * t;
+          p.y = pFrom.y + (pTo.y - pFrom.y) * t;
+        }
+        p.angle = lerpAngle(pFrom.angle || 0, pTo.angle || 0, t);
+        p.hasBall = (t < 0.5) ? pFrom.hasBall : pTo.hasBall;
+      });
+
+      // 농구공 연속 보간
+      if (sameHolder) {
+        const holder = boardPlayers.find(p => p.id === fromStep.ball.holderId);
+        if (holder) {
+          boardBall.x = holder.x;
+          boardBall.y = holder.y;
+          boardBall.holderId = holder.id;
+        }
+      } else {
+        boardBall.holderId = null;
+        if (ballArcTable) {
+          const pos = sampleArcTable(ballArcTable, t);
+          boardBall.x = pos.x;
+          boardBall.y = pos.y;
+        } else {
+          boardBall.x = fromStep.ball.x + (toStep.ball.x - fromStep.ball.x) * t;
+          boardBall.y = fromStep.ball.y + (toStep.ball.y - fromStep.ball.y) * t;
+        }
+      }
+
+      updateBoardPositionsOnly();
+
+      if (elapsed < totalDurationMs) {
+        patternState.animRafId = requestAnimationFrame(tick);
+      } else {
+        // 마지막 단계 최종 좌표로 정확히 스냅 후 재생 완료
+        const lastStep = patternState.steps[patternState.steps.length - 1];
+        boardBall.holderId = lastStep.ball.holderId;
+        boardBall.x = lastStep.ball.x;
+        boardBall.y = lastStep.ball.y;
+        updateBoardPositionsOnly();
+
+        patternState.isPlaying = false;
+        patternPlayBtn.classList.remove('playing');
+        patternPlayBtn.querySelector('.icon').innerText = '▶';
+        patternPlayBtn.querySelector('.label').innerText = '다시 플레이';
+        sfx.playCorrect();
+        renderPatternTrajectories();
+        if (patternStatusMsg) {
+          patternStatusMsg.innerHTML = '🎉 <strong>전술 움직임 재생 완료!</strong> [처음으로]를 누르거나 원하는 단계를 눌러 수정하세요.';
+        }
+      }
+    }
+
+    patternState.animRafId = requestAnimationFrame(tick);
+  }
+
+  function stopPatternPlay() {
+    patternState.isPlaying = false;
+    if (patternState.playTimer) clearTimeout(patternState.playTimer);
+    if (patternState.animRafId) cancelAnimationFrame(patternState.animRafId);
+    patternPlayBtn.classList.remove('playing');
+    patternPlayBtn.querySelector('.icon').innerText = '▶';
+    patternPlayBtn.querySelector('.label').innerText = '플레이';
+  }
+
+  function resetPatternToStart() {
+    stopPatternPlay();
+    sfx.playClick();
+    loadPatternStep(0);
+  }
+
+  function addPatternStep() {
+    if (patternState.isPlaying) stopPatternPlay();
+    sfx.playClick();
+
+    // 마지막 단계의 위치를 복사해 새 단계 생성
+    const lastStep = patternState.steps[patternState.steps.length - 1];
+    const newStep = {
+      saved: false,
+      waypoints: {},
+      players: JSON.parse(JSON.stringify(lastStep.players)),
+      ball: JSON.parse(JSON.stringify(lastStep.ball))
+    };
+
+    patternState.steps.push(newStep);
+    loadPatternStep(patternState.steps.length - 1);
+  }
+
+  function deleteCurrentPatternStep() {
+    if (patternState.steps.length <= 1) return;
+    if (!confirm(`${patternState.currentStepIndex + 1}단계를 삭제하시겠습니까?`)) return;
+    sfx.playClick();
+
+    patternState.steps.splice(patternState.currentStepIndex, 1);
+    const newIdx = Math.max(0, patternState.currentStepIndex - 1);
+    loadPatternStep(newIdx);
+  }
+
+  function clearPatternBoard() {
+    if (patternState.isPlaying) stopPatternPlay();
+    if (!confirm('새 전술을 만들기 위해 1단계/2단계 기본 배치로 초기화할까요?')) return;
+    sfx.playClick();
+
+    const basePlayers = [
+      { id: 'att_1', type: 'att', hasBall: true, x: 300, y: 460, angle: 0, number: '1', label: '공격 1' },
+      { id: 'def_1', type: 'def', isPlayer: true, x: 300, y: 380, angle: 180, number: '1', label: '수비 1' }
+    ];
+    const baseBall = { x: 300, y: 460, holderId: 'att_1' };
+
+    patternState.title = '새 전술 패턴';
+    patternState.steps = [
+      {
+        saved: false,
+        waypoints: {},
+        players: JSON.parse(JSON.stringify(basePlayers)),
+        ball: JSON.parse(JSON.stringify(baseBall))
+      },
+      {
+        saved: false,
+        waypoints: {},
+        players: JSON.parse(JSON.stringify(basePlayers)),
+        ball: JSON.parse(JSON.stringify(baseBall))
+      }
+    ];
+    loadPatternStep(0);
+  }
+
+  async function saveCurrentPattern() {
+    if (patternState.isDirty) {
+      savePatternStep(patternState.currentStepIndex);
+    }
+    const defaultName = patternState.title || '나만의 전술';
+    const name = prompt('보관함에 저장할 전술 패턴의 이름을 입력하세요:', defaultName);
+    if (!name || !name.trim()) return;
+
+    patternState.title = name.trim();
+
+    const newEntry = {
+      id: Date.now(),
+      title: patternState.title,
+      courtType: patternState.courtType || 'half',
+      stepCount: patternState.steps.length,
+      date: new Date().toLocaleDateString('ko-KR'),
+      createdAt: Date.now(),
+      pattern: {
+        title: patternState.title,
+        courtType: patternState.courtType || 'half',
+        steps: JSON.parse(JSON.stringify(patternState.steps))
+      }
+    };
+
+    // 구글 로그인 상태면 Firebase Firestore 개인 전술함에 저장
+    if (currentUser && fbDb) {
+      try {
+        if (patternSaveBtn) patternSaveBtn.disabled = true;
+        await fbDb
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('patterns')
+          .add(newEntry);
+        await updateSavedPatternCount();
+        sfx.playCorrect();
+        alert(`☁️ "${patternState.title}" 전술이 ${currentUser.displayName || '내'} 클라우드 전술함에 저장되었습니다!`);
+      } catch (err) {
+        console.error('Firestore 저장 오류:', err);
+        alert(`클라우드 저장에 실패했습니다.\n(${err.code || err.message})\nFirebase Firestore 보안 규칙을 확인해주세요.`);
+      } finally {
+        if (patternSaveBtn) patternSaveBtn.disabled = false;
+      }
+      return;
+    }
+
+    // 비로그인 상태면 로컬 저장소(localStorage)에 저장
+    let saved = [];
+    try {
+      saved = JSON.parse(localStorage.getItem('bb_user_patterns') || '[]');
+    } catch(e) { saved = []; }
+
+    saved.unshift(newEntry);
+    localStorage.setItem('bb_user_patterns', JSON.stringify(saved));
+    updateSavedPatternCount();
+    sfx.playCorrect();
+    alert(`💻 "${patternState.title}" 전술이 이 기기에 저장되었습니다!\n(상단 [구글 로그인]을 하면 다른 기기에서도 동기화됩니다.)`);
+  }
+
+  async function updateSavedPatternCount() {
+    if (currentUser && fbDb) {
+      try {
+        const snap = await fbDb
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('patterns')
+          .get();
+        if (savedPatternCount) savedPatternCount.innerText = snap.size;
+      } catch (err) {
+        console.warn('클라우드 전술 개수 조회 실패:', err);
+      }
+      return;
+    }
+    try {
+      const saved = JSON.parse(localStorage.getItem('bb_user_patterns') || '[]');
+      if (savedPatternCount) savedPatternCount.innerText = saved.length;
+    } catch(e) {}
+  }
+
+  async function openPatternListModal() {
+    if (!patternListModal) return;
+    sfx.playClick();
+
+    const isCloud = Boolean(currentUser && fbDb);
+    if (patternStorageStatusBadge) {
+      patternStorageStatusBadge.innerText = isCloud
+        ? `☁️ ${currentUser.displayName || '내'} 클라우드 전술함`
+        : '💻 이 기기 로컬 전술함';
+    }
+    if (patternCloudPrompt) {
+      patternCloudPrompt.classList.toggle('hidden', isCloud);
+    }
+
+    if (!patternSavedListContainer) return;
+    patternListModal.classList.remove('hidden');
+
+    let saved = [];
+    if (isCloud) {
+      patternSavedListContainer.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b;">☁️ 클라우드 전술함을 불러오는 중...</div>';
+      try {
+        const snap = await fbDb
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('patterns')
+          .orderBy('createdAt', 'desc')
+          .get();
+        saved = snap.docs.map(doc => ({ docId: doc.id, ...doc.data() }));
+        if (savedPatternCount) savedPatternCount.innerText = saved.length;
+      } catch (err) {
+        console.error('Firestore 목록 조회 오류:', err);
+        patternSavedListContainer.innerHTML = `<div style="text-align:center; padding:20px; color:#dc2626;">클라우드 전술을 불러오지 못했습니다.<br><small>${err.code || err.message}</small></div>`;
+        return;
+      }
+    } else {
+      try {
+        saved = JSON.parse(localStorage.getItem('bb_user_patterns') || '[]');
+      } catch(e) { saved = []; }
+    }
+
+    patternSavedListContainer.innerHTML = '';
+
+    if (saved.length === 0) {
+      patternSavedListContainer.innerHTML = isCloud
+        ? '<div style="text-align:center; padding:24px; color:#64748b;">아직 클라우드에 저장된 전술이 없습니다.<br>각 단계를 저장한 뒤 <strong>[💾 전체 저장]</strong>을 눌러보세요!</div>'
+        : '<div style="text-align:center; padding:24px; color:#64748b;">아직 저장된 전술이 없습니다.<br>각 단계를 저장한 뒤 <strong>[💾 전체 저장]</strong>을 눌러 보관함에 담아보세요!</div>';
+    } else {
+      saved.forEach((item, idx) => {
+        const row = document.createElement('div');
+        row.className = 'pattern-saved-item';
+        const courtBadge = (item.courtType === 'full') ? '전체코트' : '하프코트';
+        row.innerHTML = `
+          <div class="pattern-saved-info">
+            <span class="pattern-saved-title">${item.title}</span>
+            <span class="pattern-saved-meta">${courtBadge} · 총 ${item.stepCount}단계 | ${item.date || ''}</span>
+          </div>
+          <div class="pattern-saved-actions">
+            <button class="pattern-item-load-btn" data-idx="${idx}">불러오기 ➔</button>
+            <button class="pattern-item-del-btn" data-idx="${idx}">삭제</button>
+          </div>
+        `;
+        patternSavedListContainer.appendChild(row);
+      });
+
+      patternSavedListContainer.querySelectorAll('.pattern-item-load-btn').forEach(b => {
+        b.addEventListener('click', (e) => {
+          const idx = parseInt(e.target.dataset.idx, 10);
+          const chosen = saved[idx];
+          if (chosen && chosen.pattern) {
+            stopPatternPlay();
+            patternState.title = chosen.pattern.title || chosen.title;
+            patternState.courtType = chosen.pattern.courtType || chosen.courtType || 'half';
+            patternState.steps = JSON.parse(JSON.stringify(chosen.pattern.steps || [])).map(s => ({
+              ...s,
+              saved: true,
+              waypoints: s.waypoints || {}
+            }));
+            applyCourtLayout('pattern', patternState.courtType);
+            loadPatternStep(0);
+            patternListModal.classList.add('hidden');
+            sfx.playCorrect();
+          }
+        });
+      });
+
+      patternSavedListContainer.querySelectorAll('.pattern-item-del-btn').forEach(b => {
+        b.addEventListener('click', async (e) => {
+          const idx = parseInt(e.target.dataset.idx, 10);
+          const targetItem = saved[idx];
+          if (!targetItem) return;
+          if (!confirm(`"${targetItem.title}" 전술을 삭제하시겠습니까?`)) return;
+
+          if (isCloud && targetItem.docId) {
+            try {
+              await fbDb
+                .collection('users')
+                .doc(currentUser.uid)
+                .collection('patterns')
+                .doc(targetItem.docId)
+                .delete();
+              await updateSavedPatternCount();
+              openPatternListModal();
+            } catch (err) {
+              console.error('Firestore 삭제 오류:', err);
+              alert('삭제 중 오류가 발생했습니다.');
+            }
+          } else {
+            saved.splice(idx, 1);
+            localStorage.setItem('bb_user_patterns', JSON.stringify(saved));
+            updateSavedPatternCount();
+            openPatternListModal();
+          }
+        });
+      });
+    }
+  }
+
+  // 패턴 연습 버튼 이벤트 바인딩
+  if (patternPlayBtn) {
+    patternPlayBtn.addEventListener('click', () => {
+      if (patternState.isPlaying) {
+        stopPatternPlay();
+      } else {
+        startPatternPlay();
+      }
+    });
+  }
+
+  if (patternResetBtn) {
+    patternResetBtn.addEventListener('click', resetPatternToStart);
+  }
+
+  if (addPatternStepBtn) {
+    addPatternStepBtn.addEventListener('click', addPatternStep);
+  }
+
+  if (deletePatternStepBtn) {
+    deletePatternStepBtn.addEventListener('click', deleteCurrentPatternStep);
+  }
+
+  if (patternHalfCourtBtn) {
+    patternHalfCourtBtn.addEventListener('click', () => {
+      if (patternState.courtType === 'half') return;
+      if (patternState.isPlaying) stopPatternPlay();
+      sfx.playClick();
+      patternState.courtType = 'half';
+      applyCourtLayout('pattern', 'half');
+    });
+  }
+
+  if (patternFullCourtBtn) {
+    patternFullCourtBtn.addEventListener('click', () => {
+      if (patternState.courtType === 'full') return;
+      if (patternState.isPlaying) stopPatternPlay();
+      sfx.playClick();
+      patternState.courtType = 'full';
+      applyCourtLayout('pattern', 'full');
+    });
+  }
+
+  if (patternAddAttBtn) {
+    patternAddAttBtn.addEventListener('click', () => {
+      if (patternState.isPlaying) stopPatternPlay();
+      sfx.playClick();
+      const nextNum = getNextEntityNumber('att');
+      const newAtt = {
+        id: `att_${Date.now()}`,
+        type: 'att',
+        hasBall: false,
+        x: 200 + Math.floor(Math.random() * 200),
+        y: 350 + Math.floor(Math.random() * 150),
+        number: nextNum,
+        label: `공격수 ${nextNum}`,
+        angle: 0
+      };
+      boardPlayers.push(newAtt);
+      selectedPlayerId = newAtt.id;
+      renderBoard();
+      updatePatternEntityCounts();
+      markPatternStepDirty();
+    });
+  }
+
+  if (patternDelAttBtn) {
+    patternDelAttBtn.addEventListener('click', () => removePatternEntity('att'));
+  }
+
+  if (patternAddDefBtn) {
+    patternAddDefBtn.addEventListener('click', () => {
+      if (patternState.isPlaying) stopPatternPlay();
+      sfx.playClick();
+      const nextNum = getNextEntityNumber('def');
+      const newDef = {
+        id: `def_${Date.now()}`,
+        type: 'def',
+        isPlayer: false,
+        x: 220 + Math.floor(Math.random() * 160),
+        y: 250 + Math.floor(Math.random() * 150),
+        number: nextNum,
+        label: `수비수 ${nextNum}`,
+        angle: 180
+      };
+      boardPlayers.push(newDef);
+      selectedPlayerId = newDef.id;
+      renderBoard();
+      updatePatternEntityCounts();
+      markPatternStepDirty();
+    });
+  }
+
+  if (patternDelDefBtn) {
+    patternDelDefBtn.addEventListener('click', () => removePatternEntity('def'));
+  }
+
+  if (patternAddConeBtn) {
+    patternAddConeBtn.addEventListener('click', () => {
+      if (patternState.isPlaying) stopPatternPlay();
+      sfx.playClick();
+      const nextNum = getNextEntityNumber('cone');
+      const newCone = {
+        id: `cone_${Date.now()}`,
+        type: 'cone',
+        hasBall: false,
+        x: 240 + Math.floor(Math.random() * 120),
+        y: 260 + Math.floor(Math.random() * 140),
+        number: nextNum,
+        label: `장애물 콘 ${nextNum}`,
+        angle: 0
+      };
+      boardPlayers.push(newCone);
+      selectedPlayerId = newCone.id;
+      renderBoard();
+      updatePatternEntityCounts();
+      markPatternStepDirty();
+    });
+  }
+
+  if (patternDelConeBtn) {
+    patternDelConeBtn.addEventListener('click', () => removePatternEntity('cone'));
+  }
+
+  if (patternClearBtn) {
+    patternClearBtn.addEventListener('click', clearPatternBoard);
+  }
+
+  if (patternPresetSelect) {
+    patternPresetSelect.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (!val || !PRESET_PATTERNS[val]) return;
+      sfx.playClick();
+      const preset = PRESET_PATTERNS[val];
+      patternState.title = preset.title;
+      patternState.steps = JSON.parse(JSON.stringify(preset.steps));
+      stopPatternPlay();
+      loadPatternStep(0);
+      e.target.value = '';
+    });
+  }
+
+  if (patternSaveBtn) {
+    patternSaveBtn.addEventListener('click', saveCurrentPattern);
+  }
+
+  if (patternMyListBtn) {
+    patternMyListBtn.addEventListener('click', openPatternListModal);
+  }
+
+  if (closePatternListModalBtn) {
+    closePatternListModalBtn.addEventListener('click', () => {
+      sfx.playClick();
+      patternListModal.classList.add('hidden');
+    });
+  }
+
+  if (closePatternListModalBottomBtn) {
+    closePatternListModalBottomBtn.addEventListener('click', () => {
+      sfx.playClick();
+      patternListModal.classList.add('hidden');
+    });
+  }
+
+  if (patternListModal) {
+    patternListModal.addEventListener('click', (e) => {
+      if (e.target === patternListModal) {
+        patternListModal.classList.add('hidden');
+      }
+    });
+  }
 
   // ================= 6. 다른 동료 선수들 SVG 렌더링 =================
   function renderOtherPlayers(players) {
@@ -2895,10 +4477,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
       // 3. 미니 이름 태그 (글씨는 다시 큼직하고 또렷하게 복원! 11.5px bold)
       const tagG = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-      tagG.setAttribute('transform', 'translate(0, 25)');
-
       const nameLen = p.name ? p.name.length : 4;
       const tagWidth = Math.max(68, nameLen * 11.5 + 16);
+
+      if (p.labelPos === 'top') {
+        tagG.setAttribute('transform', 'translate(0, -32)');
+      } else if (p.labelPos === 'left') {
+        tagG.setAttribute('transform', `translate(${-tagWidth / 2 - 18}, -10)`);
+      } else if (p.labelPos === 'right') {
+        tagG.setAttribute('transform', `translate(${tagWidth / 2 + 18}, -10)`);
+      } else {
+        tagG.setAttribute('transform', 'translate(0, 26)');
+      }
 
       const tagRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
       tagRect.setAttribute('x', (-tagWidth / 2).toString());
@@ -2987,7 +4577,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const bubble = document.getElementById('clickMeBubble');
     if (bubble) bubble.style.display = 'block';
 
-    const modeNames = { '1v1': '1대1', '2v2': '2대2', '3v3': '3대3', '5v5': '5대5' };
+    const modeNames = { '1v1': '1대1', '2v2': '2대2', '3v3': '3대3', '5v5': '5대5', 'pattern': '패턴' };
     if (instructionBanner) instructionBanner.classList.remove('quiz-active');
     if (currentQuizBadge) {
       currentQuizBadge.style.background = '#ea580c';
@@ -3021,7 +4611,7 @@ document.addEventListener('DOMContentLoaded', () => {
     defenseCandidatesGroup.classList.remove('hidden');
     defenseAxisLine.classList.add('visible');
 
-    const modeNames = { '1v1': '1대1', '2v2': '2대2', '3v3': '3대3', '5v5': '5대5' };
+    const modeNames = { '1v1': '1대1', '2v2': '2대2', '3v3': '3대3', '5v5': '5대5', 'pattern': '패턴' };
 
     // ★ 단일 카드로 완벽 통합! 중복 제거 & 질문 강조
     if (instructionBanner) instructionBanner.classList.add('quiz-active');
@@ -3284,6 +4874,72 @@ document.addEventListener('DOMContentLoaded', () => {
         secretPoint: '공 방향으로 팀 전체가 한 몸처럼 움직이기 + 골밑 박스아웃 철저!'
       };
     }
+    // 12. 픽앤팝 (Pick & Pop)
+    if (title.includes('픽앤팝') || title.includes('Pop')) {
+      return {
+        conceptTitle: '픽앤팝(Pick & Pop) 공격이란?',
+        conceptDesc: '스크리너가 골밑으로 들어가지 않고 외곽 3점 라인 밖으로 빠져나와(Pop) 오픈 외곽슛을 노리는 현대 농구의 핵심 전술이에요!',
+        dangerPoint: '수비수가 골밑만 커버하려다 외곽 빅맨에게 와이드 오픈 3점슛을 허용해요.',
+        defenseTitle: '빠른 클로즈아웃 & 슛 견제',
+        defenseDesc: locTip || '가드가 회복하면 빅맨 수비수는 즉시 외곽으로 빠르게 뛰어나가 슛을 방해해야 해요!',
+        secretPoint: '팝아웃 확인 즉시 외곽 전력 질주 + 하이핸드 슛 컨테스트!'
+      };
+    }
+    // 13. 다운 스크린 (Down Screen)
+    if (title.includes('다운 스크린') || title.includes('Down Screen') || title.includes('핀다운')) {
+      return {
+        conceptTitle: '다운 스크린(Down Screen)이란?',
+        conceptDesc: '골밑의 빅맨이 외곽 슈터를 위해 아래쪽에서 걸어주는 스크린으로, 슈터가 외곽으로 빠르게 탈출해 캐치앤슛을 노려요!',
+        dangerPoint: '스크린에 걸려 멈칫하면 슈터에게 1초 만에 깔끔한 3점슛을 맞게 돼요.',
+        defenseTitle: '슈터 밀착 추격 (체이싱, Lock & Trail)',
+        defenseDesc: locTip || '스크리너 몸을 비껴 슈터 뒤를 바짝 그림자처럼 쫓아가며 슛 공간을 지워야 해요!',
+        secretPoint: '스크린 밑으로 처지지 말고 슈터 뒤꽁무니를 바짝 추격하기!'
+      };
+    }
+    // 14. 플레어 스크린 (Flare Screen)
+    if (title.includes('플레어') || title.includes('Flare')) {
+      return {
+        conceptTitle: '플레어 스크린(Flare Screen)이란?',
+        conceptDesc: '볼 반대편에서 슈터를 위해 외곽 코너/윙으로 빠질 수 있도록 대각선으로 걸어주는 기습 스크린이에요!',
+        dangerPoint: '스크린 밑으로 돌면 슈터와의 거리가 너무 멀어져 완벽한 3점슛을 허용해요.',
+        defenseTitle: '스크린 위 파이트 스루(Fight-Through)',
+        defenseDesc: locTip || '스크리너 위쪽으로 강하게 몸을 밀어 넣으며 슈터에게 손을 뻗어 슛 타이밍을 뺏으세요!',
+        secretPoint: '팀원의 "플레어!" 콜 듣기 + 스크린 위로 강하게 뚫고 나가기!'
+      };
+    }
+    // 15. 혼즈 전술 (Horns Offense)
+    if (title.includes('혼즈') || title.includes('Horns')) {
+      return {
+        conceptTitle: '혼즈(Horns) 더블 스크린 전술이란?',
+        conceptDesc: '자유투 양 모서리(Elbow)에 2명의 빅맨이 서서 뿔(Horn) 모양을 만들고 좌우 어디로든 스크린을 연계하는 전술이에요!',
+        dangerPoint: '수비수가 한쪽으로 너무 치우치면 반대편 스크린을 타고 골밑이 뻥 뚫려요.',
+        defenseTitle: '팔 하나 거리 유지 & 양방향 견제',
+        defenseDesc: locTip || '성급히 붙지 말고 팔 하나 거리를 두고 스크린 방향을 지켜보며 상대의 약한 손 쪽으로 몰아가세요!',
+        secretPoint: '바짝 붙지 말고 스크린 회피 공간 확보 + 양방향 균형 스탠스!'
+      };
+    }
+    // 16. 드라이브 앤 킥 (Drive & Kick)
+    if (title.includes('드라이브 앤 킥') || title.includes('킥아웃') || title.includes('Kick')) {
+      return {
+        conceptTitle: '드라이브 앤 킥(Drive & Kick) 전술이란?',
+        conceptDesc: '폭발적인 돌파로 수비를 골밑으로 끌어모은 뒤, 외곽 코너나 윙의 오픈 슈터에게 총알 패스를 날려 3점을 노리는 전술이에요!',
+        dangerPoint: '골밑만 쳐다보고 외곽 로테이션을 게을리하면 성공률 40% 이상의 코너 3점을 맞아요.',
+        defenseTitle: '전광석화 외곽 로테이션 & 베이스라인 차단',
+        defenseDesc: locTip || '패스가 외곽으로 날아갈 때 가장 가까운 수비수가 지체 없이 뛰어나가 하이핸드로 시야를 가리세요!',
+        secretPoint: '패스 비행 시간에 맞춰 뛰어나가기(X-클로즈아웃) + 베이스라인 봉쇄!'
+      };
+    }
+    // 17. 스페인 픽앤롤 (Spain PnR)
+    if (title.includes('스페인') || title.includes('Spain')) {
+      return {
+        conceptTitle: '스페인 픽앤롤(Spain Pick & Roll)이란?',
+        conceptDesc: '빅맨이 스크린을 걸고 골밑으로 쇄도할 때, 외곽 가드가 빅맨 수비수의 등 뒤에 2차 백스크린을 거는 현대 농구 최강의 연계 전술이에요!',
+        dangerPoint: '등 뒤 백스크린을 보지 못하고 앞으로 덤비면 롤맨에게 호쾌한 앨리웁 덩크를 내줘요.',
+        defenseTitle: '림 프로텍팅 우선 & 소통 스위치',
+        defenseDesc: locTip || '백스크린에 속지 않고 림 앞 페인트존 길목을 먼저 지켜 가장 쉬운 골밑 덩크를 차단해야 해요!',
+        secretPoint: '동료의 "백스크린!" 콜 듣기 + 골밑 앨리웁 길목 우선 사수!'
+      };
+    }
 
     // 기본 폴백
     return {
@@ -3329,7 +4985,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const tactics = getTacticsExplanation(q);
 
-    const modeNames = { '1v1': '1대1 기초', '2v2': '2대2 팀워크', '3v3': '3대3 반코트', '5v5': '5대5 정규전' };
+    const modeNames = { '1v1': '1대1 기초', '2v2': '2대2 팀워크', '3v3': '3대3 반코트', '5v5': '5대5 정규전', 'pattern': '패턴 연습' };
     if (modalTag) modalTag.innerText = `🏀 [${modeNames[currentMode]}] Q${q.id} 핵심 전술 비법`;
     if (modalMainTitle) modalMainTitle.innerText = `${q.title}: 전술 해설`;
     if (modalSubtitle) modalSubtitle.innerText = q.locationTipTitle || '공격 전술 개념과 수비 명당 비법을 한눈에 배워보세요!';
@@ -3379,7 +5035,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function showClearModal() {
     const qList = modeData[currentMode];
-    const modeNames = { '1v1': '1대1 기초', '2v2': '2대2 팀워크', '3v3': '3대3 반코트', '5v5': '5대5 정규전' };
+    const modeNames = { '1v1': '1대1 기초', '2v2': '2대2 팀워크', '3v3': '3대3 반코트', '5v5': '5대5 정규전', 'pattern': '패턴 연습' };
     clearModalTitle.innerText = `축하합니다! ${modeNames[currentMode]} 마스터!`;
     clearModalSub.innerText = `${modeNames[currentMode]} 모드의 모든 수비 비법을 정복했어요!`;
     finalScoreText.innerText = `${solvedQuizzes[currentMode].size} / ${qList.length}`;
@@ -3485,6 +5141,8 @@ document.addEventListener('DOMContentLoaded', () => {
         badge.textContent = `${modeData[m].length}문제`;
       }
     });
+    const pBadge = document.getElementById('badge_pattern');
+    if (pBadge) pBadge.textContent = '직접 만들기';
   }
   updateModeBadges();
   initNavChips();
