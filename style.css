@@ -154,6 +154,17 @@ body {
   border-color: #64748b;
 }
 
+.role-btn.game-btn.active {
+  background: #1e293b;
+  border-color: #1e293b;
+  color: #ffffff;
+  box-shadow: none;
+}
+
+.role-btn.game-btn:hover {
+  border-color: #64748b;
+}
+
 .sound-btn.muted {
   color: #94a3b8;
   background: #f8fafc;
@@ -238,6 +249,462 @@ body {
 .mode-tab-btn .tab-badge.special-badge {
   background: rgba(15, 23, 42, 0.07);
   color: #475569;
+}
+
+.mode-select-container.hidden,
+.court-container.hidden,
+.game-section.hidden {
+  display: none !important;
+}
+
+/* ================= 농구 슛 타이밍 게임 UI ================= */
+.game-section {
+  width: 100%;
+  max-width: 900px;
+  padding: 6px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.game-scoreboard {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr) auto;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.game-stat-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.game-stat-card .stat-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #64748b;
+}
+
+.game-stat-card .stat-value {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.2;
+}
+
+.game-restart-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 0 14px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.game-restart-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.game-stage-card {
+  position: relative;
+  width: 100%;
+  background: #1e293b;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  user-select: none;
+}
+
+#shootGameSvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+@keyframes netSwish {
+  0% { transform: translate(300px, 136px) scaleX(1) scaleY(1); }
+  35% { transform: translate(300px, 136px) scaleX(1.18) scaleY(0.86); }
+  70% { transform: translate(300px, 136px) scaleX(0.94) scaleY(1.06); }
+  100% { transform: translate(300px, 136px) scaleX(1) scaleY(1); }
+}
+
+#gameNetGroup.swish {
+  animation: netSwish 0.45s ease-out;
+}
+
+.game-result-banner {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.9);
+  color: #ffffff;
+  padding: 7px 18px;
+  border-radius: 9999px;
+  font-size: 0.95rem;
+  font-weight: 700;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  white-space: nowrap;
+}
+
+.game-result-banner.perfect {
+  background: #0f766e;
+}
+
+.game-result-banner.good {
+  background: #15803d;
+}
+
+.game-result-banner.miss {
+  background: #b91c1c;
+}
+
+.game-result-banner.hidden,
+.game-over-overlay.hidden {
+  display: none !important;
+}
+
+.game-over-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.game-over-card {
+  background: #ffffff;
+  border-radius: 14px;
+  padding: 24px 28px;
+  text-align: center;
+  max-width: 340px;
+  width: 100%;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.25);
+}
+
+.game-over-emoji {
+  font-size: 2.5rem;
+  margin-bottom: 6px;
+}
+
+.game-over-card h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin-bottom: 6px;
+}
+
+.game-over-card p {
+  font-size: 0.9rem;
+  color: #475569;
+  margin-bottom: 16px;
+  font-weight: 600;
+}
+
+.game-controls-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.gauge-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gauge-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.gauge-hint {
+  font-size: 0.78rem;
+  color: #64748b;
+}
+
+.timing-gauge-track {
+  position: relative;
+  width: 100%;
+  height: 28px;
+  background: #e2e8f0;
+  border-radius: 9999px;
+  overflow: hidden;
+  border: 1px solid #cbd5e1;
+}
+
+.gauge-zone-good {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #10b981;
+  opacity: 0.75;
+}
+
+.gauge-zone-perfect {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #047857;
+  border-left: 2px solid #fde047;
+  border-right: 2px solid #fde047;
+}
+
+.gauge-needle {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 8px;
+  margin-left: -4px;
+  background: #0f172a;
+  border: 2px solid #ffffff;
+  border-radius: 4px;
+  box-shadow: 0 0 6px rgba(15, 23, 42, 0.5);
+  pointer-events: none;
+}
+
+.gauge-labels-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-top: -4px;
+}
+
+.gauge-labels-row .label-good {
+  color: #047857;
+  font-weight: 700;
+}
+
+.game-shoot-btn {
+  width: 100%;
+  background: #1e293b;
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+
+.game-shoot-btn:hover {
+  background: #0f172a;
+}
+
+.game-shoot-btn:active {
+  transform: scale(0.99);
+}
+
+.game-shoot-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* 2단 게이지 박스 & 이름 등록 & 순위표 스타일 */
+.stat-value.stat-level {
+  font-size: 0.96rem;
+  color: #0f766e;
+}
+
+.gauge-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1.5px solid #e2e8f0;
+  background: #f8fafc;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  opacity: 0.65;
+  transition: all 0.15s ease;
+}
+
+.gauge-box.active-gauge {
+  opacity: 1;
+  background: #ffffff;
+  border-color: #1e293b;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+
+.gauge-box.locked-gauge {
+  opacity: 0.9;
+  background: #f0fdf4;
+  border-color: #86efac;
+}
+
+.gauge-box.hidden {
+  display: none !important;
+}
+
+.game-name-register-box {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.game-name-register-box.hidden {
+  display: none !important;
+}
+
+.game-name-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.game-name-input:focus {
+  outline: none;
+  border-color: #1e293b;
+}
+
+.game-save-rank-btn {
+  background: #0f766e;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 0 14px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.game-save-rank-btn:hover {
+  background: #115e59;
+}
+
+.game-leaderboard-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.leaderboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.leaderboard-title {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: #0f172a;
+  margin: 0;
+}
+
+.leaderboard-sub {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 38px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  font-size: 0.84rem;
+}
+
+.leaderboard-row.top-1 {
+  background: #fffbeb;
+  border-color: #fde68a;
+}
+
+.leaderboard-rank {
+  font-weight: 800;
+  color: #334155;
+  text-align: center;
+}
+
+.leaderboard-name {
+  font-weight: 700;
+  color: #0f172a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-goals {
+  font-weight: 800;
+  color: #0f766e;
+  white-space: nowrap;
+}
+
+.leaderboard-meta {
+  font-size: 0.74rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.leaderboard-empty {
+  text-align: center;
+  padding: 18px 8px;
+  color: #94a3b8;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 600px) {
+  .game-scoreboard {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .game-restart-btn {
+    grid-column: 1 / -1;
+    padding: 9px;
+  }
 }
 
 /* ================= 퀴즈 번호 네비게이션 컨트롤 바 ================= */
@@ -931,6 +1398,44 @@ body {
   background: #f1f5f9;
   border-color: #94a3b8;
   color: #0f172a;
+}
+
+.pattern-step-shot-btn {
+  background: #fff7ed;
+  border: 1px solid #fdba74;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #c2410c;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pattern-step-shot-btn:hover {
+  background: #ea580c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+
+.pattern-step-group.shot-step {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.pattern-step-group.shot-step .pattern-step-btn {
+  color: #c2410c;
+  font-weight: 700;
+}
+
+.pattern-step-group.shot-step.active {
+  border-color: #ea580c;
+}
+
+.pattern-step-group.shot-step.active .pattern-step-btn {
+  background: #ea580c;
+  color: #ffffff;
 }
 
 .pattern-step-del-btn {
