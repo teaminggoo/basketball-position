@@ -1245,6 +1245,158 @@ body {
   flex-shrink: 0;
 }
 
+/* 보관함 행 (패턴 위: 저장한 단계를 끌어다 보관하고 다시 사용) */
+.pattern-vault-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #f8fafc;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px dashed #cbd5e1;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  flex-wrap: wrap;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pattern-vault-row.drag-over {
+  background: #f0fdfa;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.18);
+}
+
+.pattern-vault-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-height: 28px;
+}
+
+.vault-title {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f766e;
+  white-space: nowrap;
+}
+
+.pattern-vault-list {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vault-empty-hint {
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.77rem;
+  color: #94a3b8;
+  user-select: none;
+}
+
+.pattern-vault-item {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid #99f6e4;
+  background: #ffffff;
+  cursor: grab;
+  transition: border-color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pattern-vault-item:hover {
+  border-color: #0f766e;
+  box-shadow: 0 1px 3px rgba(15, 118, 110, 0.14);
+}
+
+.pattern-vault-item:active {
+  cursor: grabbing;
+}
+
+.pattern-vault-item.dragging {
+  opacity: 0.4;
+  transform: scale(0.95);
+}
+
+.pattern-vault-item.shot-item {
+  border-color: #fdba74;
+  background: #fff7ed;
+}
+
+.pattern-vault-use-btn {
+  background: transparent;
+  border: none;
+  padding: 4px 9px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #0f766e;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pattern-vault-item.shot-item .pattern-vault-use-btn {
+  color: #c2410c;
+}
+
+.pattern-vault-use-btn:hover {
+  background: #f0fdfa;
+  color: #115e59;
+}
+
+.pattern-vault-del-btn {
+  background: transparent;
+  border: none;
+  border-left: 1px solid #e2e8f0;
+  padding: 4px 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #94a3b8;
+  cursor: pointer;
+  line-height: 1;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pattern-vault-del-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.pattern-vault-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.pattern-vault-add-btn {
+  background: #ffffff;
+  border: 1px solid #99f6e4;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #0f766e;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.pattern-vault-add-btn:hover {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+
 .pattern-steps-row {
   display: flex;
   align-items: center;
@@ -1256,6 +1408,13 @@ body {
   border: 1px solid #e2e8f0;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   flex-wrap: wrap;
+  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pattern-steps-row.vault-drag-over {
+  background: #fffbeb;
+  border-color: #f97316;
+  box-shadow: 0 0 0 2px rgba(249, 115, 22, 0.18);
 }
 
 .pattern-steps-left {
@@ -1289,7 +1448,27 @@ body {
   overflow: hidden;
   border: 1px solid #cbd5e1;
   background: #ffffff;
-  transition: border-color 0.15s ease;
+  cursor: grab;
+  transition: border-color 0.15s ease, transform 0.15s ease, opacity 0.15s ease, box-shadow 0.15s ease;
+}
+
+.pattern-step-group:active {
+  cursor: grabbing;
+}
+
+.pattern-step-group.dragging {
+  opacity: 0.4;
+  transform: scale(0.95);
+}
+
+.pattern-step-group.drag-over-left {
+  border-color: #f97316;
+  box-shadow: -4px 0 0 0 #f97316;
+}
+
+.pattern-step-group.drag-over-right {
+  border-color: #f97316;
+  box-shadow: 4px 0 0 0 #f97316;
 }
 
 .pattern-step-group.active {
@@ -1325,6 +1504,28 @@ body {
   background: #1e293b;
   color: #ffffff;
   font-weight: 700;
+  cursor: text;
+}
+
+.pattern-step-group.active .pattern-step-btn:hover {
+  background: #0f172a;
+}
+
+.pattern-step-rename-input {
+  width: 82px;
+  min-width: 56px;
+  max-width: 140px;
+  border: none;
+  outline: none;
+  background: #ffffff;
+  color: #0f172a;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin: 2px 4px;
+  box-shadow: inset 0 0 0 1.5px #38bdf8;
 }
 
 .pattern-step-save-btn {

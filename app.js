@@ -1841,6 +1841,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const patternControlsBar = document.getElementById('patternControlsBar');
   const patternPlayBtn = document.getElementById('patternPlayBtn');
   const patternResetBtn = document.getElementById('patternResetBtn');
+  const patternVaultRow = document.getElementById('patternVaultRow');
+  const patternVaultList = document.getElementById('patternVaultList');
+  const addCurrentStepToVaultBtn = document.getElementById('addCurrentStepToVaultBtn');
+  const patternStepsRow = document.getElementById('patternStepsRow');
   const patternStepsList = document.getElementById('patternStepsList');
   const addPatternStepBtn = document.getElementById('addPatternStepBtn');
   const addPatternShotStepBtn = document.getElementById('addPatternShotStepBtn');
@@ -3442,6 +3446,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     stopPatternPlay();
+    loadPatternStepVault();
+    renderPatternVaultList();
     loadPatternStep(0);
     updateSavedPatternCount();
   }
@@ -3500,11 +3506,12 @@ document.addEventListener('DOMContentLoaded', () => {
     renderPatternTrajectories();
 
     if (patternStatusMsg) {
-      const nextNum = targetIdx + 2;
+      const curLabel = escapeStepHtml(getPatternStepLabel(step, targetIdx));
       if (targetIdx + 1 < patternState.steps.length) {
-        patternStatusMsg.innerHTML = `✅ <strong>${targetIdx + 1}단계 저장 완료!</strong> 이제 <strong>[${nextNum}단계]</strong>를 눌러 선수들을 이동시키고 <strong>[${nextNum}단계 저장]</strong>을 눌러보세요!`;
+        const nextLabel = escapeStepHtml(getPatternStepLabel(patternState.steps[targetIdx + 1], targetIdx + 1));
+        patternStatusMsg.innerHTML = `✅ <strong>${curLabel} 저장 완료!</strong> 보관함에 끌어다 놓거나 <strong>[${nextLabel}]</strong>를 눌러 다음 이동을 설정해보세요!`;
       } else {
-        patternStatusMsg.innerHTML = `✅ <strong>${targetIdx + 1}단계 저장 완료!</strong> <strong>[▶ 플레이]</strong>로 움직임을 확인하거나 <strong>[+ 단계 추가]</strong>로 다음 움직임을 이어가세요!`;
+        patternStatusMsg.innerHTML = `✅ <strong>${curLabel} 저장 완료!</strong> 보관함에 끌어다 놓거나 <strong>[▶ 플레이]</strong> / <strong>[+ 단계 추가]</strong>를 눌러보세요!`;
       }
     }
   }
@@ -3585,32 +3592,377 @@ document.addEventListener('DOMContentLoaded', () => {
     markPatternStepDirty();
   }
 
+  let draggingPatternStepIdx = null;
+  let draggingVaultItemId = null;
+  const PATTERN_VAULT_STORAGE_KEY = 'bb_pattern_step_vault';
+  let patternStepVault = [];
+
+  function escapeStepHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getPatternStepLabel(step, idx) {
+    if (step && typeof step.name === 'string' && step.name.trim()) {
+      return step.name.trim();
+    }
+    if (step && step.isShot) return '🏀 슛';
+    let normalStepNum = 0;
+    const limit = Math.min(idx, (patternState.steps || []).length - 1);
+    for (let i = 0; i <= limit; i++) {
+      if (patternState.steps[i] && !patternState.steps[i].isShot) normalStepNum++;
+    }
+    return `${Math.max(1, normalStepNum)}단계`;
+  }
+
+  function loadPatternStepVault() {
+    try {
+      const raw = localStorage.getItem(PATTERN_VAULT_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      patternStepVault = Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      patternStepVault = [];
+    }
+  }
+
+  function savePatternStepVault() {
+    try {
+      localStorage.setItem(PATTERN_VAULT_STORAGE_KEY, JSON.stringify(patternStepVault));
+    } catch (e) {
+      console.error('보관함 저장 오류:', e);
+    }
+  }
+
+  function storePatternStepToVault(stepIdx) {
+    if (patternState.isPlaying) stopPatternPlay();
+    if (!patternState.steps || !patternState.steps[stepIdx]) return;
+
+    let step = patternState.steps[stepIdx];
+    const label = getPatternStepLabel(step, stepIdx);
+
+    if (!step.saved) {
+      sfx.playWrong();
+      if (patternStatusMsg) {
+        patternStatusMsg.innerHTML = `⚠️ 먼저 <strong>[${escapeStepHtml(label)}]</strong>의 <strong>[저장]</strong> 버튼을 눌러 저장한 뒤 보관함에 넣어주세요!`;
+      }
+      return;
+    }
+
+    if (stepIdx === patternState.currentStepIndex && patternState.isDirty) {
+      savePatternStep(stepIdx);
+      step = patternState.steps[stepIdx];
+    }
+
+    const vaultItem = {
+      id: `vault_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: getPatternStepLabel(step, stepIdx),
+      isShot: Boolean(step.isShot),
+      players: JSON.parse(JSON.stringify(step.players || [])),
+      ball: JSON.parse(JSON.stringify(step.ball || { x: 300, y: 450, holderId: null })),
+      waypoints: JSON.parse(JSON.stringify(step.waypoints || {})),
+      createdAt: Date.now()
+    };
+
+    patternStepVault.push(vaultItem);
+    savePatternStepVault();
+    sfx.playCorrect();
+    renderPatternVaultList();
+
+    if (patternStatusMsg) {
+      patternStatusMsg.innerHTML = `📦 <strong>${escapeStepHtml(vaultItem.name)}</strong>을(를) 보관함에 보관했어요! 클릭하거나 패턴으로 끌어다 다시 사용할 수 있어요.`;
+    }
+  }
+
+  function useVaultItemInPattern(vaultId, insertIdx = null) {
+    const item = patternStepVault.find(v => v.id === vaultId);
+    if (!item) return;
+    if (patternState.isPlaying) stopPatternPlay();
+    if (patternState.isDirty) {
+      savePatternStep(patternState.currentStepIndex);
+    }
+
+    const restoredStep = {
+      name: item.name || '',
+      isShot: Boolean(item.isShot),
+      saved: true,
+      waypoints: JSON.parse(JSON.stringify(item.waypoints || {})),
+      players: JSON.parse(JSON.stringify(item.players || [])),
+      ball: JSON.parse(JSON.stringify(item.ball || { x: 300, y: 450, holderId: null }))
+    };
+
+    let targetIdx;
+    if (insertIdx === null || insertIdx === undefined || isNaN(insertIdx)) {
+      patternState.steps.push(restoredStep);
+      targetIdx = patternState.steps.length - 1;
+    } else {
+      targetIdx = Math.max(0, Math.min(patternState.steps.length, insertIdx));
+      patternState.steps.splice(targetIdx, 0, restoredStep);
+    }
+
+    sfx.playClick();
+    loadPatternStep(targetIdx);
+    if (patternStatusMsg) {
+      patternStatusMsg.innerHTML = `📥 보관함에서 <strong>${escapeStepHtml(item.name)}</strong>을(를) 패턴에 가져왔어요!`;
+    }
+  }
+
+  function removeVaultItem(vaultId) {
+    const idx = patternStepVault.findIndex(v => v.id === vaultId);
+    if (idx === -1) return;
+    const removedName = patternStepVault[idx].name || '단계';
+    patternStepVault.splice(idx, 1);
+    savePatternStepVault();
+    sfx.playClick();
+    renderPatternVaultList();
+    if (patternStatusMsg) {
+      patternStatusMsg.innerHTML = `🗑️ 보관함에서 <strong>${escapeStepHtml(removedName)}</strong>을(를) 삭제했어요.`;
+    }
+  }
+
+  function renderPatternVaultList() {
+    if (!patternVaultList) return;
+    patternVaultList.innerHTML = '';
+
+    if (!patternStepVault.length) {
+      const hint = document.createElement('span');
+      hint.className = 'vault-empty-hint';
+      hint.innerText = '패턴에서 [저장]한 단계를 끌어다 놓거나 [+ 보관]을 누르세요';
+      patternVaultList.appendChild(hint);
+      return;
+    }
+
+    patternStepVault.forEach((item) => {
+      const chip = document.createElement('div');
+      chip.className = `pattern-vault-item ${item.isShot ? 'shot-item' : ''}`;
+      chip.draggable = true;
+      chip.dataset.vaultId = item.id;
+      chip.title = '클릭하면 패턴에 추가, 패턴으로 끌어다 놓으면 원하는 위치에 삽입!';
+
+      chip.addEventListener('dragstart', (e) => {
+        if (patternState.isPlaying) {
+          e.preventDefault();
+          return;
+        }
+        draggingVaultItemId = item.id;
+        draggingPatternStepIdx = null;
+        chip.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'copy';
+          e.dataTransfer.setData('text/plain', `vault:${item.id}`);
+        }
+      });
+
+      chip.addEventListener('dragend', () => {
+        draggingVaultItemId = null;
+        chip.classList.remove('dragging');
+        if (patternStepsRow) patternStepsRow.classList.remove('vault-drag-over');
+        if (patternStepsList) {
+          patternStepsList.querySelectorAll('.pattern-step-group').forEach(el => {
+            el.classList.remove('drag-over-left', 'drag-over-right');
+          });
+        }
+      });
+
+      const useBtn = document.createElement('button');
+      useBtn.className = 'pattern-vault-use-btn';
+      useBtn.innerText = item.name || '보관 단계';
+      useBtn.addEventListener('click', () => {
+        useVaultItemInPattern(item.id, null);
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.className = 'pattern-vault-del-btn';
+      delBtn.innerText = '×';
+      delBtn.title = '보관함에서 삭제';
+      delBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        removeVaultItem(item.id);
+      });
+
+      chip.appendChild(useBtn);
+      chip.appendChild(delBtn);
+      patternVaultList.appendChild(chip);
+    });
+  }
+
+  function startInlineRenameStep(stepBtn, group, idx) {
+    const step = patternState.steps[idx];
+    if (!step || group.querySelector('.pattern-step-rename-input')) return;
+
+    const currentLabel = getPatternStepLabel(step, idx);
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'pattern-step-rename-input';
+    input.value = currentLabel;
+    input.maxLength = 20;
+    input.setAttribute('aria-label', '단계 이름 변경');
+
+    group.draggable = false;
+    stepBtn.style.display = 'none';
+    group.insertBefore(input, stepBtn);
+    input.focus();
+    input.select();
+
+    let finished = false;
+    const finishRename = (save) => {
+      if (finished) return;
+      finished = true;
+      if (save) {
+        const trimmed = input.value.trim();
+        step.name = trimmed;
+      }
+      group.draggable = true;
+      renderPatternStepsList();
+      updatePatternStatusMsg();
+    };
+
+    input.addEventListener('click', (e) => e.stopPropagation());
+    input.addEventListener('mousedown', (e) => e.stopPropagation());
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        finishRename(true);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        finishRename(false);
+      }
+    });
+    input.addEventListener('blur', () => finishRename(true));
+  }
+
+  function reorderPatternStep(fromIdx, targetIdx, dropAfter) {
+    if (fromIdx === null || fromIdx === undefined || isNaN(fromIdx)) return;
+    if (fromIdx < 0 || fromIdx >= patternState.steps.length) return;
+    if (patternState.isPlaying) stopPatternPlay();
+    if (patternState.isDirty) {
+      savePatternStep(patternState.currentStepIndex);
+    }
+
+    const rawPos = dropAfter ? targetIdx + 1 : targetIdx;
+    let insertIdx = (fromIdx < rawPos) ? rawPos - 1 : rawPos;
+    insertIdx = Math.max(0, Math.min(patternState.steps.length - 1, insertIdx));
+    if (insertIdx === fromIdx) return;
+
+    const [movedStep] = patternState.steps.splice(fromIdx, 1);
+    patternState.steps.splice(insertIdx, 0, movedStep);
+
+    sfx.playClick();
+    loadPatternStep(insertIdx);
+    if (patternStatusMsg) {
+      patternStatusMsg.innerHTML = `🔀 <strong>단계 순서 변경 완료!</strong> (${fromIdx + 1}번째 ➔ ${insertIdx + 1}번째로 이동했어요)`;
+    }
+  }
+
   function renderPatternStepsList() {
     if (!patternStepsList) return;
     patternStepsList.innerHTML = '';
 
-    let normalStepNum = 0;
     patternState.steps.forEach((step, idx) => {
       const isShot = Boolean(step.isShot);
-      if (!isShot) normalStepNum++;
-
       const isActive = (idx === patternState.currentStepIndex);
       const isUnsaved = isActive && (patternState.isDirty || !step.saved);
-      const labelBase = isShot ? '🏀 슛' : `${normalStepNum}단계`;
+      const labelBase = getPatternStepLabel(step, idx);
 
       const group = document.createElement('div');
       group.className = `pattern-step-group ${isShot ? 'shot-step' : ''} ${isActive ? 'active' : ''} ${isUnsaved ? 'unsaved' : ''}`;
+      group.draggable = true;
+      group.dataset.stepIdx = String(idx);
+      group.title = '마우스로 끌어서 순서를 바꾸거나 위 보관함으로 옮길 수 있어요!';
 
-      // 1) 단계 선택 버튼 (예: "1단계 ✓" 또는 "🏀 슛 ✓")
+      // 드래그 앤 드롭으로 단계 순서 자유 이동 및 보관함 저장
+      group.addEventListener('dragstart', (e) => {
+        if (patternState.isPlaying || group.querySelector('.pattern-step-rename-input')) {
+          e.preventDefault();
+          return;
+        }
+        draggingPatternStepIdx = idx;
+        draggingVaultItemId = null;
+        group.classList.add('dragging');
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'copyMove';
+          e.dataTransfer.setData('text/plain', String(idx));
+        }
+      });
+
+      group.addEventListener('dragend', () => {
+        draggingPatternStepIdx = null;
+        group.classList.remove('dragging');
+        if (patternVaultRow) patternVaultRow.classList.remove('drag-over');
+        patternStepsList.querySelectorAll('.pattern-step-group').forEach(el => {
+          el.classList.remove('drag-over-left', 'drag-over-right');
+        });
+      });
+
+      group.addEventListener('dragover', (e) => {
+        const isStepReorder = (draggingPatternStepIdx !== null && draggingPatternStepIdx !== idx);
+        const isVaultDrop = (draggingVaultItemId !== null);
+        if (!isStepReorder && !isVaultDrop) return;
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = isVaultDrop ? 'copy' : 'move';
+        const rect = group.getBoundingClientRect();
+        const isAfter = e.clientX > (rect.left + rect.width / 2);
+        group.classList.toggle('drag-over-left', !isAfter);
+        group.classList.toggle('drag-over-right', isAfter);
+      });
+
+      group.addEventListener('dragleave', () => {
+        group.classList.remove('drag-over-left', 'drag-over-right');
+      });
+
+      group.addEventListener('drop', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const rect = group.getBoundingClientRect();
+        const isAfter = e.clientX > (rect.left + rect.width / 2);
+        group.classList.remove('drag-over-left', 'drag-over-right');
+        if (patternStepsRow) patternStepsRow.classList.remove('vault-drag-over');
+
+        if (draggingVaultItemId !== null) {
+          const vId = draggingVaultItemId;
+          draggingVaultItemId = null;
+          useVaultItemInPattern(vId, isAfter ? idx + 1 : idx);
+          return;
+        }
+
+        const fromIdx = draggingPatternStepIdx;
+        draggingPatternStepIdx = null;
+        if (fromIdx !== null && fromIdx !== idx) {
+          reorderPatternStep(fromIdx, idx, isAfter);
+        }
+      });
+
+      // 1) 단계 선택 / 이름 변경 버튼 (예: "1단계 ✓" 또는 사용자 지정 이름)
       const stepBtn = document.createElement('button');
       stepBtn.className = 'pattern-step-btn';
       const statusMark = isUnsaved ? '●' : (step.saved ? '✓' : '');
       stepBtn.innerText = `${labelBase}${statusMark ? ' ' + statusMark : ''}`;
-      stepBtn.title = `${labelBase} 위치 불러오기 및 편집`;
+      stepBtn.title = isActive
+        ? `${labelBase} — 클릭해서 이름 변경 (드래그하면 순서 이동·보관함 저장)`
+        : `${labelBase} 선택 (선택 후 다시 클릭하면 이름 변경)`;
       stepBtn.addEventListener('click', () => {
         if (patternState.isPlaying) stopPatternPlay();
+        if (idx === patternState.currentStepIndex) {
+          startInlineRenameStep(stepBtn, group, idx);
+          return;
+        }
         sfx.playClick();
         loadPatternStep(idx);
+      });
+      stepBtn.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        if (patternState.isPlaying) stopPatternPlay();
+        if (idx !== patternState.currentStepIndex) {
+          loadPatternStep(idx);
+          const newGroup = patternStepsList.querySelector(`.pattern-step-group[data-step-idx="${idx}"]`);
+          const newBtn = newGroup ? newGroup.querySelector('.pattern-step-btn') : null;
+          if (newGroup && newBtn) startInlineRenameStep(newBtn, newGroup, idx);
+        } else {
+          startInlineRenameStep(stepBtn, group, idx);
+        }
       });
 
       // 2) 각 단계 전용 저장 버튼 ("저장"으로 컴팩트하게 표시)
@@ -3786,17 +4138,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function updatePatternStatusMsg() {
     if (!patternStatusMsg) return;
-    const cur = patternState.currentStepIndex + 1;
-    const curStep = patternState.steps[patternState.currentStepIndex];
+    const curIdx = patternState.currentStepIndex;
+    const curStep = patternState.steps[curIdx];
+    const curLabel = escapeStepHtml(getPatternStepLabel(curStep, curIdx));
 
     if (curStep && curStep.isShot) {
-      patternStatusMsg.innerHTML = `🏀 <strong>슛 단계</strong>: 이전 단계의 공 위치에서 골대로 슛이 날아갑니다! <strong>[▶ 플레이]</strong>로 확인해보세요!`;
+      patternStatusMsg.innerHTML = `🏀 <strong>${curLabel}</strong>: 이전 단계의 공 위치에서 골대로 슛이 날아갑니다! <strong>[▶ 플레이]</strong>로 확인해보세요!`;
     } else if (patternState.isDirty || (curStep && !curStep.saved)) {
-      patternStatusMsg.innerHTML = `✏️ <strong>${cur}단계 수정 중</strong> — 배치를 마쳤으면 <strong>[저장]</strong> 버튼을 꼭 눌러 저장하세요!${cur > 1 ? ' (점선 위 <strong>✦</strong>를 드래그하면 이동 경로도 바꿀 수 있어요)' : ''}`;
-    } else if (cur === 1) {
-      patternStatusMsg.innerHTML = `💡 <strong>1단계 (시작 위치)</strong>: 선수와 공을 놓고 <strong>[저장]</strong> ➔ 다음으로 <strong>[2단계]</strong>를 눌러 이동 위치를 정하세요!`;
+      patternStatusMsg.innerHTML = `✏️ <strong>${curLabel} 수정 중</strong> — 배치를 마쳤으면 <strong>[저장]</strong> 버튼을 꼭 눌러 저장하세요!${curIdx > 0 ? ' (점선 위 <strong>✦</strong>를 드래그하면 이동 경로도 바꿀 수 있어요)' : ''}`;
+    } else if (curIdx === 0) {
+      patternStatusMsg.innerHTML = `💡 <strong>${curLabel} (시작 위치)</strong>: 이름을 클릭하면 바꿀 수 있어요! <strong>[저장]</strong> 후 위 <strong>보관함</strong>에 끌어다 보관할 수도 있어요.`;
     } else {
-      patternStatusMsg.innerHTML = `📍 <strong>${cur}단계</strong>: 선수 이동 후 점선 위 <strong>✦ 핸들</strong>을 드래그해 이동 포지션(경로)을 정하고 <strong>[저장]</strong>을 누르세요!`;
+      patternStatusMsg.innerHTML = `📍 <strong>${curLabel}</strong>: 선수 이동 후 점선 위 <strong>✦ 핸들</strong>을 드래그해 경로를 정하고 <strong>[저장]</strong>을 누르세요!`;
     }
   }
 
@@ -3959,7 +4312,9 @@ document.addEventListener('DOMContentLoaded', () => {
           if (seg.toStep && seg.toStep.isShot) {
             patternStatusMsg.innerHTML = `🏀 <strong>슛!</strong> 공이 골대를 향해 날아갑니다...`;
           } else {
-            patternStatusMsg.innerHTML = `▶️ <strong>${seg.fromIdx + 1}단계 ➔ ${seg.toIdx + 1}단계</strong> 연속 재생 중...`;
+            const fromLbl = escapeStepHtml(getPatternStepLabel(seg.fromStep, seg.fromIdx));
+            const toLbl = escapeStepHtml(getPatternStepLabel(seg.toStep, seg.toIdx));
+            patternStatusMsg.innerHTML = `▶️ <strong>${fromLbl} ➔ ${toLbl}</strong> 연속 재생 중...`;
           }
         }
       }
@@ -4102,7 +4457,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function deleteCurrentPatternStep() {
     if (patternState.steps.length <= 1) return;
-    if (!confirm(`${patternState.currentStepIndex + 1}단계를 삭제하시겠습니까?`)) return;
+    const curStep = patternState.steps[patternState.currentStepIndex];
+    const curLabel = getPatternStepLabel(curStep, patternState.currentStepIndex);
+    if (!confirm(`"${curLabel}"을(를) 삭제하시겠습니까?`)) return;
     sfx.playClick();
 
     patternState.steps.splice(patternState.currentStepIndex, 1);
@@ -4875,6 +5232,61 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (deletePatternStepBtn) {
     deletePatternStepBtn.addEventListener('click', deleteCurrentPatternStep);
+  }
+
+  // 보관함 버튼 및 드래그 앤 드롭 이벤트 바인딩
+  if (addCurrentStepToVaultBtn) {
+    addCurrentStepToVaultBtn.addEventListener('click', () => {
+      storePatternStepToVault(patternState.currentStepIndex);
+    });
+  }
+
+  if (patternVaultRow) {
+    patternVaultRow.addEventListener('dragover', (e) => {
+      if (draggingPatternStepIdx === null) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      patternVaultRow.classList.add('drag-over');
+    });
+
+    patternVaultRow.addEventListener('dragleave', (e) => {
+      if (!patternVaultRow.contains(e.relatedTarget)) {
+        patternVaultRow.classList.remove('drag-over');
+      }
+    });
+
+    patternVaultRow.addEventListener('drop', (e) => {
+      if (draggingPatternStepIdx === null) return;
+      e.preventDefault();
+      patternVaultRow.classList.remove('drag-over');
+      const fromIdx = draggingPatternStepIdx;
+      draggingPatternStepIdx = null;
+      storePatternStepToVault(fromIdx);
+    });
+  }
+
+  if (patternStepsRow) {
+    patternStepsRow.addEventListener('dragover', (e) => {
+      if (draggingVaultItemId === null) return;
+      e.preventDefault();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+      patternStepsRow.classList.add('vault-drag-over');
+    });
+
+    patternStepsRow.addEventListener('dragleave', (e) => {
+      if (!patternStepsRow.contains(e.relatedTarget)) {
+        patternStepsRow.classList.remove('vault-drag-over');
+      }
+    });
+
+    patternStepsRow.addEventListener('drop', (e) => {
+      if (draggingVaultItemId === null) return;
+      e.preventDefault();
+      patternStepsRow.classList.remove('vault-drag-over');
+      const vId = draggingVaultItemId;
+      draggingVaultItemId = null;
+      useVaultItemInPattern(vId, null);
+    });
   }
 
   if (patternHalfCourtBtn) {

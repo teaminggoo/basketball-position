@@ -173,8 +173,21 @@
       </div>
     </div>
 
-    <!-- 2행: 각 단계별 선택/저장 & 우측 단계 추가/삭제 -->
-    <div class="pattern-steps-row">
+    <!-- 2행: 보관함 (저장한 단계를 끌어다 보관하고 다시 가져다 사용) -->
+    <div id="patternVaultRow" class="pattern-vault-row">
+      <div class="pattern-vault-left">
+        <span class="vault-title">보관함</span>
+        <div id="patternVaultList" class="pattern-vault-list">
+          <!-- 동적 생성: 보관된 단계 목록 -->
+        </div>
+      </div>
+      <div class="pattern-vault-actions">
+        <button id="addCurrentStepToVaultBtn" class="pattern-vault-add-btn" title="현재 저장된 단계를 보관함에 넣기">+ 보관</button>
+      </div>
+    </div>
+
+    <!-- 3행: 각 단계별 선택/저장 & 우측 단계 추가/삭제 -->
+    <div id="patternStepsRow" class="pattern-steps-row">
       <div class="pattern-steps-left">
         <span class="steps-title">패턴</span>
         <div id="patternStepsList" class="pattern-steps-list">
