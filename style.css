@@ -1161,6 +1161,46 @@ body {
   display: flex;
   align-items: center;
   gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pattern-speed-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px 8px;
+  height: 33px;
+}
+
+.pattern-speed-range {
+  width: 74px;
+  height: 4px;
+  accent-color: #1e293b;
+  cursor: pointer;
+  margin: 0;
+}
+
+.pattern-speed-label {
+  border: none;
+  background: #e2e8f0;
+  color: #0f172a;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  min-width: 38px;
+  text-align: center;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.pattern-speed-label:hover {
+  background: #1e293b;
+  color: #ffffff;
 }
 
 /* 하프코트 / 전체코트 선택 토글 */
@@ -1375,6 +1415,42 @@ body {
   gap: 6px;
   margin-left: auto;
   flex-shrink: 0;
+  flex-wrap: wrap;
+}
+
+.pattern-vault-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  background: #e2e8f0;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.vault-mode-btn {
+  border: none;
+  background: transparent;
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #64748b;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.vault-mode-btn:hover {
+  color: #0f172a;
+}
+
+.vault-mode-btn.active {
+  background: #ffffff;
+  color: #0f766e;
+  font-weight: 700;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
 }
 
 .pattern-vault-add-btn {

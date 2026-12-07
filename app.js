@@ -1840,6 +1840,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // 패턴 연습 (전술 메이커) DOM 요소
   const patternControlsBar = document.getElementById('patternControlsBar');
   const patternPlayBtn = document.getElementById('patternPlayBtn');
+  const patternSpeedRange = document.getElementById('patternSpeedRange');
+  const patternSpeedLabel = document.getElementById('patternSpeedLabel');
   const patternResetBtn = document.getElementById('patternResetBtn');
   const patternVaultRow = document.getElementById('patternVaultRow');
   const patternVaultList = document.getElementById('patternVaultList');
@@ -3202,6 +3204,7 @@ document.addEventListener('DOMContentLoaded', () => {
     title: "나만의 전술 패턴",
     courtType: 'half', // 'half' | 'full'
     currentStepIndex: 0,
+    playSpeed: 1.0, // 0.3 ~ 2.0 배속
     isPlaying: false,
     isDirty: false,
     playTimer: null,
@@ -3596,6 +3599,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let draggingVaultItemId = null;
   const PATTERN_VAULT_STORAGE_KEY = 'bb_pattern_step_vault';
   let patternStepVault = [];
+  let vaultApplyMode = 'all'; // 'all' | 'offense' | 'defense'
 
   function escapeStepHtml(str) {
     return String(str || '')
@@ -3685,28 +3689,62 @@ document.addEventListener('DOMContentLoaded', () => {
       savePatternStep(patternState.currentStepIndex);
     }
 
+    const targetIdx = (insertIdx === null || insertIdx === undefined || isNaN(insertIdx))
+      ? patternState.steps.length
+      : Math.max(0, Math.min(patternState.steps.length, insertIdx));
+    const prevStep = targetIdx > 0 ? patternState.steps[targetIdx - 1] : null;
+
+    let players = JSON.parse(JSON.stringify(item.players || []));
+    let ball = JSON.parse(JSON.stringify(item.ball || { x: 300, y: 450, holderId: null }));
+    let waypoints = JSON.parse(JSON.stringify(item.waypoints || {}));
+    let modeNote = '';
+
+    if (prevStep && vaultApplyMode === 'offense') {
+      const keptOthers = JSON.parse(JSON.stringify((prevStep.players || []).filter(p => p.type !== 'att')));
+      const vaultAttackers = JSON.parse(JSON.stringify((item.players || []).filter(p => p.type === 'att')));
+      players = [...vaultAttackers, ...keptOthers];
+      if (ball && ball.holderId) {
+        const holder = players.find(p => p.id === ball.holderId);
+        if (holder) {
+          ball.x = holder.x;
+          ball.y = holder.y;
+        }
+      }
+      players.forEach(p => { p.hasBall = Boolean(ball && ball.holderId && p.id === ball.holderId); });
+      waypoints = {};
+      modeNote = ' (공격·공만 적용, 수비 유지)';
+    } else if (prevStep && vaultApplyMode === 'defense') {
+      const keptOthers = JSON.parse(JSON.stringify((prevStep.players || []).filter(p => p.type !== 'def')));
+      const vaultDefenders = JSON.parse(JSON.stringify((item.players || []).filter(p => p.type === 'def')));
+      players = [...keptOthers, ...vaultDefenders];
+      ball = JSON.parse(JSON.stringify(prevStep.ball || ball));
+      if (ball && ball.holderId) {
+        const holder = players.find(p => p.id === ball.holderId);
+        if (holder) {
+          ball.x = holder.x;
+          ball.y = holder.y;
+        }
+      }
+      players.forEach(p => { p.hasBall = Boolean(ball && ball.holderId && p.id === ball.holderId); });
+      waypoints = {};
+      modeNote = ' (수비만 적용, 공격·공 유지)';
+    }
+
     const restoredStep = {
       name: item.name || '',
       isShot: Boolean(item.isShot),
       saved: true,
-      waypoints: JSON.parse(JSON.stringify(item.waypoints || {})),
-      players: JSON.parse(JSON.stringify(item.players || [])),
-      ball: JSON.parse(JSON.stringify(item.ball || { x: 300, y: 450, holderId: null }))
+      waypoints,
+      players,
+      ball
     };
 
-    let targetIdx;
-    if (insertIdx === null || insertIdx === undefined || isNaN(insertIdx)) {
-      patternState.steps.push(restoredStep);
-      targetIdx = patternState.steps.length - 1;
-    } else {
-      targetIdx = Math.max(0, Math.min(patternState.steps.length, insertIdx));
-      patternState.steps.splice(targetIdx, 0, restoredStep);
-    }
+    patternState.steps.splice(targetIdx, 0, restoredStep);
 
     sfx.playClick();
     loadPatternStep(targetIdx);
     if (patternStatusMsg) {
-      patternStatusMsg.innerHTML = `📥 보관함에서 <strong>${escapeStepHtml(item.name)}</strong>을(를) 패턴에 가져왔어요!`;
+      patternStatusMsg.innerHTML = `📥 보관함에서 <strong>${escapeStepHtml(item.name)}</strong>을(를) 패턴에 가져왔어요!${modeNote}`;
     }
   }
 
@@ -4286,11 +4324,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const totalDurationMs = cursorMs;
     let lastActiveSegIdx = -1;
-    const playStartTime = performance.now();
+    let virtualElapsed = 0;
+    let lastTickTime = performance.now();
 
     function tick(now) {
       if (!patternState.isPlaying) return;
-      const elapsed = now - playStartTime;
+      const dt = Math.max(0, Math.min(100, now - lastTickTime));
+      lastTickTime = now;
+      const speedFactor = Math.max(0.3, Math.min(2.0, Number(patternState.playSpeed) || 1.0));
+      virtualElapsed += dt * speedFactor;
+      const elapsed = virtualElapsed;
 
       // 현재 시각에 해당하는 구간 탐색 (구간 간 지연 0ms — 완전 연속 연결)
       let segIdx = segments.length - 1;
@@ -4878,10 +4921,11 @@ document.addEventListener('DOMContentLoaded', () => {
       renderBoard();
       if (patternTrajectoryGroup) patternTrajectoryGroup.innerHTML = '';
 
-      // 2. 구간별 호길이 테이블 계산 (startPatternPlay와 동일)
+      // 2. 구간별 호길이 테이블 계산 (startPatternPlay와 동일, 현재 배속 반영)
       const segments = [];
       let cursorMs = 0;
-      const SPEED_MS_PER_PX = 5.2;
+      const speedFactor = Math.max(0.3, Math.min(2.0, Number(patternState.playSpeed) || 1.0));
+      const SPEED_MS_PER_PX = 5.2 / speedFactor;
 
       for (let i = 0; i < patternState.steps.length - 1; i++) {
         const fromStep = patternState.steps[i];
@@ -5218,6 +5262,26 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  function setPatternPlaySpeed(val) {
+    const clamped = Math.round(Math.max(0.3, Math.min(2.0, Number(val) || 1.0)) * 10) / 10;
+    patternState.playSpeed = clamped;
+    if (patternSpeedRange) patternSpeedRange.value = clamped.toFixed(1);
+    if (patternSpeedLabel) patternSpeedLabel.innerText = `${clamped.toFixed(1)}x`;
+  }
+
+  if (patternSpeedRange) {
+    patternSpeedRange.addEventListener('input', (e) => {
+      setPatternPlaySpeed(e.target.value);
+    });
+  }
+
+  if (patternSpeedLabel) {
+    patternSpeedLabel.addEventListener('click', () => {
+      sfx.playClick();
+      setPatternPlaySpeed(1.0);
+    });
+  }
+
   if (patternResetBtn) {
     patternResetBtn.addEventListener('click', resetPatternToStart);
   }
@@ -5235,6 +5299,18 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // 보관함 버튼 및 드래그 앤 드롭 이벤트 바인딩
+  document.querySelectorAll('.vault-mode-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.vaultMode;
+      if (!mode) return;
+      sfx.playClick();
+      vaultApplyMode = mode;
+      document.querySelectorAll('.vault-mode-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.vaultMode === mode);
+      });
+    });
+  });
+
   if (addCurrentStepToVaultBtn) {
     addCurrentStepToVaultBtn.addEventListener('click', () => {
       storePatternStepToVault(patternState.currentStepIndex);
