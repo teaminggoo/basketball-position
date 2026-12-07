@@ -1869,7 +1869,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const hoopRoundRimBottom = document.getElementById('hoopRoundRimBottom');
   const patternPresetSelect = document.getElementById('patternPresetSelect');
   const patternSaveBtn = document.getElementById('patternSaveBtn');
+  const patternGifBtn = document.getElementById('patternGifBtn');
   const patternMyListBtn = document.getElementById('patternMyListBtn');
+  const patternGifModal = document.getElementById('patternGifModal');
+  const closePatternGifModalBtn = document.getElementById('closePatternGifModalBtn');
+  const closePatternGifModalBottomBtn = document.getElementById('closePatternGifModalBottomBtn');
+  const patternGifModalTitle = document.getElementById('patternGifModalTitle');
+  const patternGifModalSub = document.getElementById('patternGifModalSub');
+  const patternGifProgressBox = document.getElementById('patternGifProgressBox');
+  const patternGifProgressBar = document.getElementById('patternGifProgressBar');
+  const patternGifProgressText = document.getElementById('patternGifProgressText');
+  const patternGifPreviewBox = document.getElementById('patternGifPreviewBox');
+  const patternGifPreviewImg = document.getElementById('patternGifPreviewImg');
+  const patternGifMetaText = document.getElementById('patternGifMetaText');
+  const patternGifDownloadBtn = document.getElementById('patternGifDownloadBtn');
   const savedPatternCount = document.getElementById('savedPatternCount');
   const patternStatusMsg = document.getElementById('patternStatusMsg');
   const patternTrajectoryGroup = document.getElementById('patternTrajectoryGroup');
@@ -4161,7 +4174,10 @@ document.addEventListener('DOMContentLoaded', () => {
           .add(newEntry);
         await updateSavedPatternCount();
         sfx.playCorrect();
-        alert(`☁️ "${patternState.title}" 전술이 ${currentUser.displayName || '내'} 클라우드 전술함에 저장되었습니다!`);
+        const makeGif = confirm(`☁️ "${patternState.title}" 전술이 ${currentUser.displayName || '내'} 클라우드 전술함에 저장되었습니다!\n\n방금 저장한 전술을 움직이는 GIF 이미지로도 바로 만들까요?`);
+        if (makeGif) {
+          exportPatternToGif();
+        }
       } catch (err) {
         console.error('Firestore 저장 오류:', err);
         alert(`클라우드 저장에 실패했습니다.\n(${err.code || err.message})\nFirebase Firestore 보안 규칙을 확인해주세요.`);
@@ -4181,7 +4197,520 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('bb_user_patterns', JSON.stringify(saved));
     updateSavedPatternCount();
     sfx.playCorrect();
-    alert(`💻 "${patternState.title}" 전술이 이 기기에 저장되었습니다!\n(상단 [구글 로그인]을 하면 다른 기기에서도 동기화됩니다.)`);
+    const makeGif = confirm(`💻 "${patternState.title}" 전술이 이 기기에 저장되었습니다!\n(상단 [구글 로그인]을 하면 다른 기기에서도 동기화됩니다.)\n\n방금 저장한 전술을 움직이는 GIF 이미지로도 바로 만들까요?`);
+    if (makeGif) {
+      exportPatternToGif();
+    }
+  }
+
+  // ================= 전술 패턴 GIF89a 순수 JS 인코더 & 내보내기 =================
+  let currentGifObjectUrl = null;
+  let isExportingGif = false;
+
+  function buildGifPalette(frames) {
+    // RGB555 히스토그램(32,768 버킷)으로 상위 256개 대표 색상 추출
+    const counts = new Uint32Array(32768);
+    const sumR = new Uint32Array(32768);
+    const sumG = new Uint32Array(32768);
+    const sumB = new Uint32Array(32768);
+
+    const sampleStep = Math.max(1, Math.floor(frames.length / 6));
+    for (let f = 0; f < frames.length; f += sampleStep) {
+      const data = frames[f].rgba;
+      for (let i = 0; i < data.length; i += 8) {
+        const r = data[i];
+        const g = data[i + 1];
+        const b = data[i + 2];
+        const idx = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+        counts[idx]++;
+        sumR[idx] += r;
+        sumG[idx] += g;
+        sumB[idx] += b;
+      }
+    }
+
+    const buckets = [];
+    for (let i = 0; i < 32768; i++) {
+      if (counts[i] > 0) buckets.push(i);
+    }
+    buckets.sort((a, b) => counts[b] - counts[a]);
+
+    const palette = new Uint8Array(256 * 3);
+    const palCount = Math.min(256, buckets.length);
+    for (let i = 0; i < palCount; i++) {
+      const bIdx = buckets[i];
+      const c = counts[bIdx];
+      palette[i * 3] = Math.round(sumR[bIdx] / c);
+      palette[i * 3 + 1] = Math.round(sumG[bIdx] / c);
+      palette[i * 3 + 2] = Math.round(sumB[bIdx] / c);
+    }
+    return { palette, palCount: Math.max(1, palCount) };
+  }
+
+  function mapFrameToPalette(rgba, palette, palCount, cache) {
+    const pixelCount = rgba.length >> 2;
+    const indexed = new Uint8Array(pixelCount);
+    for (let p = 0, i = 0; p < pixelCount; p++, i += 4) {
+      const r = rgba[i];
+      const g = rgba[i + 1];
+      const b = rgba[i + 2];
+      const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+      let best = cache[key];
+      if (best < 0) {
+        let minDist = 0x7fffffff;
+        best = 0;
+        for (let c = 0; c < palCount; c++) {
+          const dr = r - palette[c * 3];
+          const dg = g - palette[c * 3 + 1];
+          const db = b - palette[c * 3 + 2];
+          const dist = dr * dr + dg * dg + db * db;
+          if (dist < minDist) {
+            minDist = dist;
+            best = c;
+            if (dist === 0) break;
+          }
+        }
+        cache[key] = best;
+      }
+      indexed[p] = best;
+    }
+    return indexed;
+  }
+
+  function encodeGif89a(frames, width, height) {
+    const { palette, palCount } = buildGifPalette(frames);
+    const colorCache = new Int16Array(32768);
+    colorCache.fill(-1);
+
+    const out = [];
+    const writeByte = (b) => out.push(b & 0xff);
+    const writeWord = (w) => { out.push(w & 0xff, (w >> 8) & 0xff); };
+    const writeStr = (s) => { for (let i = 0; i < s.length; i++) out.push(s.charCodeAt(i)); };
+
+    // 1. Header & Logical Screen Descriptor
+    writeStr('GIF89a');
+    writeWord(width);
+    writeWord(height);
+    writeByte(0xF7); // GCT flag=1, color res=7, sort=0, size=7 (256 colors)
+    writeByte(0);
+    writeByte(0);
+
+    // 2. Global Color Table (768 bytes)
+    for (let i = 0; i < 768; i++) writeByte(palette[i]);
+
+    // 3. NETSCAPE2.0 Infinite Loop Application Extension
+    writeByte(0x21); writeByte(0xFF); writeByte(0x0B);
+    writeStr('NETSCAPE2.0');
+    writeByte(0x03); writeByte(0x01); writeWord(0); writeByte(0x00);
+
+    // LZW 오픈 어드레싱 해시 테이블 (GC 최소화)
+    const TABLE_SIZE = 16384;
+    const TABLE_MASK = TABLE_SIZE - 1;
+    const hashKeys = new Int32Array(TABLE_SIZE);
+    const hashVals = new Uint16Array(TABLE_SIZE);
+    const subBlock = new Uint8Array(256);
+
+    for (let f = 0; f < frames.length; f++) {
+      const { rgba, delayCs } = frames[f];
+      const indexed = mapFrameToPalette(rgba, palette, palCount, colorCache);
+
+      // Graphics Control Extension
+      writeByte(0x21); writeByte(0xF9); writeByte(0x04);
+      writeByte(0x04); // disposal=1 (do not dispose)
+      writeWord(delayCs);
+      writeByte(0x00);
+      writeByte(0x00);
+
+      // Image Descriptor
+      writeByte(0x2C);
+      writeWord(0); writeWord(0);
+      writeWord(width); writeWord(height);
+      writeByte(0x00);
+
+      // Image Data (LZW minCodeSize = 8)
+      const minCodeSize = 8;
+      const clearCode = 1 << minCodeSize; // 256
+      const eoiCode = clearCode + 1;      // 257
+      writeByte(minCodeSize);
+
+      let subLen = 0;
+      let bitBuf = 0;
+      let bitCount = 0;
+
+      const flushSubBlock = () => {
+        if (subLen > 0) {
+          writeByte(subLen);
+          for (let i = 0; i < subLen; i++) writeByte(subBlock[i]);
+          subLen = 0;
+        }
+      };
+
+      const emitCode = (code, size) => {
+        bitBuf |= (code << bitCount);
+        bitCount += size;
+        while (bitCount >= 8) {
+          subBlock[subLen++] = bitBuf & 0xff;
+          if (subLen === 255) flushSubBlock();
+          bitBuf >>>= 8;
+          bitCount -= 8;
+        }
+      };
+
+      hashKeys.fill(-1);
+      let codeSize = minCodeSize + 1; // 9
+      let nextCode = eoiCode + 1;     // 258
+      emitCode(clearCode, codeSize);
+
+      let prefix = indexed[0];
+      for (let i = 1; i < indexed.length; i++) {
+        const k = indexed[i];
+        const key = (prefix << 8) | k;
+        let slot = ((key * 2654435761) >>> 18) & TABLE_MASK;
+        let found = -1;
+        while (hashKeys[slot] !== -1) {
+          if (hashKeys[slot] === key) {
+            found = hashVals[slot];
+            break;
+          }
+          slot = (slot + 1) & TABLE_MASK;
+        }
+
+        if (found !== -1) {
+          prefix = found;
+        } else {
+          emitCode(prefix, codeSize);
+          if (nextCode < 4096) {
+            hashKeys[slot] = key;
+            hashVals[slot] = nextCode++;
+            if (nextCode > (1 << codeSize) && codeSize < 12) {
+              codeSize++;
+            }
+          } else {
+            emitCode(clearCode, codeSize);
+            hashKeys.fill(-1);
+            codeSize = minCodeSize + 1;
+            nextCode = eoiCode + 1;
+          }
+          prefix = k;
+        }
+      }
+
+      emitCode(prefix, codeSize);
+      emitCode(eoiCode, codeSize);
+      if (bitCount > 0) {
+        subBlock[subLen++] = bitBuf & 0xff;
+      }
+      flushSubBlock();
+      writeByte(0x00); // Block Terminator
+    }
+
+    writeByte(0x3B); // GIF Trailer
+    return new Blob([new Uint8Array(out)], { type: 'image/gif' });
+  }
+
+  function rasterizeCourtSvgToCanvas(canvas, ctx, width, height, badgeText) {
+    return new Promise((resolve, reject) => {
+      if (!courtSvgEl) return reject(new Error('코트 SVG를 찾을 수 없습니다.'));
+      const clone = courtSvgEl.cloneNode(true);
+      const vb = (courtSvgEl.getAttribute('viewBox') || '0 0 600 585').split(/\s+/).map(Number);
+      const vbW = vb[2] || 600;
+      const vbH = vb[3] || 585;
+
+      clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      clone.setAttribute('width', String(vbW));
+      clone.setAttribute('height', String(vbH));
+
+      // 원본 SVG에서 숨겨진(.hidden / display:none) 레이어 동기화
+      const origHiddenIds = ['defenseCandidates', 'attackerMarker', 'topTooltipLayer', 'guideAxisLine', 'boardGuideGroup'];
+      origHiddenIds.forEach(id => {
+        const origEl = courtSvgEl.querySelector(`#${id}`);
+        const cloneEl = clone.querySelector(`#${id}`);
+        if (origEl && cloneEl && (origEl.classList.contains('hidden') || getComputedStyle(origEl).display === 'none')) {
+          cloneEl.setAttribute('display', 'none');
+        }
+      });
+
+      const styleNode = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+      styleNode.textContent = `.hidden { display: none !important; } text { font-family: 'Noto Sans KR', 'Malgun Gothic', sans-serif; }`;
+      clone.insertBefore(styleNode, clone.firstChild);
+
+      const svgStr = new XMLSerializer().serializeToString(clone);
+      const blob = new Blob([svgStr], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+
+      const img = new Image();
+      img.onload = () => {
+        ctx.fillStyle = '#3b2c22';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        URL.revokeObjectURL(url);
+
+        // 좌상단 전술 단계 뱃지 오버레이
+        if (badgeText) {
+          ctx.save();
+          ctx.font = 'bold 13px "Noto Sans KR", "Malgun Gothic", sans-serif';
+          const textW = ctx.measureText(badgeText).width;
+          const padX = 10;
+          const boxW = textW + padX * 2;
+          const boxH = 26;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+          ctx.beginPath();
+          if (ctx.roundRect) {
+            ctx.roundRect(10, 10, boxW, boxH, 13);
+          } else {
+            ctx.rect(10, 10, boxW, boxH);
+          }
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(badgeText, 10 + padX, 10 + boxH / 2 + 0.5);
+          ctx.restore();
+        }
+        resolve();
+      };
+      img.onerror = (err) => {
+        URL.revokeObjectURL(url);
+        reject(err);
+      };
+      img.src = url;
+    });
+  }
+
+  function closePatternGifModal() {
+    if (patternGifModal) patternGifModal.classList.add('hidden');
+  }
+
+  async function exportPatternToGif() {
+    if (isExportingGif) return;
+    if (!patternState.steps || patternState.steps.length < 2) {
+      alert('GIF를 만들려면 [+ 단계 추가] 또는 [🏀 + 슛]으로 2단계 이상 만들어주세요!');
+      return;
+    }
+    if (patternState.isPlaying) stopPatternPlay();
+    if (patternState.isDirty) {
+      savePatternStep(patternState.currentStepIndex);
+    }
+
+    isExportingGif = true;
+    if (patternGifBtn) patternGifBtn.disabled = true;
+
+    const prevStepIdx = patternState.currentStepIndex;
+
+    // 모달 열기 (진행률 상태)
+    if (patternGifModal) patternGifModal.classList.remove('hidden');
+    if (patternGifModalTitle) patternGifModalTitle.textContent = '전술 GIF 생성 중...';
+    if (patternGifModalSub) patternGifModalSub.textContent = '단계별 움직임을 프레임으로 캡처하고 있어요!';
+    if (patternGifProgressBox) patternGifProgressBox.classList.remove('hidden');
+    if (patternGifPreviewBox) patternGifPreviewBox.classList.add('hidden');
+    if (patternGifDownloadBtn) patternGifDownloadBtn.classList.add('hidden');
+    if (patternGifProgressBar) patternGifProgressBar.style.width = '5%';
+    if (patternGifProgressText) patternGifProgressText.textContent = '타임라인 준비 중... (5%)';
+
+    try {
+      // 1. 1단계 기준으로 보드 선수 초기화
+      const firstStep = patternState.steps[0];
+      boardPlayers = JSON.parse(JSON.stringify(firstStep.players));
+      boardBall = JSON.parse(JSON.stringify(firstStep.ball));
+      patternState.steps.forEach(st => {
+        st.players.forEach(sp => {
+          if (!boardPlayers.some(p => p.id === sp.id)) {
+            boardPlayers.push(JSON.parse(JSON.stringify(sp)));
+          }
+        });
+      });
+      renderBoard();
+      if (patternTrajectoryGroup) patternTrajectoryGroup.innerHTML = '';
+
+      // 2. 구간별 호길이 테이블 계산 (startPatternPlay와 동일)
+      const segments = [];
+      let cursorMs = 0;
+      const SPEED_MS_PER_PX = 5.2;
+
+      for (let i = 0; i < patternState.steps.length - 1; i++) {
+        const fromStep = patternState.steps[i];
+        const toStep = patternState.steps[i + 1];
+        const waypoints = toStep.waypoints || {};
+        const arcTables = {};
+        let maxDist = 0;
+
+        boardPlayers.forEach(p => {
+          const pFrom = fromStep.players.find(item => item.id === p.id) || p;
+          const pTo = toStep.players.find(item => item.id === p.id) || pFrom;
+          const wp = waypoints[p.id];
+          if (wp) {
+            const { cx, cy } = getBezierControlPoint(pFrom.x, pFrom.y, wp.x, wp.y, pTo.x, pTo.y);
+            const table = buildBezierArcTable(pFrom.x, pFrom.y, cx, cy, pTo.x, pTo.y);
+            arcTables[p.id] = table;
+            if (table.total > maxDist) maxDist = table.total;
+          } else {
+            const d = Math.hypot(pTo.x - pFrom.x, pTo.y - pFrom.y);
+            if (d > maxDist) maxDist = d;
+          }
+        });
+
+        const sameHolder = (fromStep.ball.holderId && fromStep.ball.holderId === toStep.ball.holderId);
+        let ballArcTable = null;
+        if (!sameHolder) {
+          const wpBall = waypoints['__ball__'];
+          if (wpBall) {
+            const { cx, cy } = getBezierControlPoint(fromStep.ball.x, fromStep.ball.y, wpBall.x, wpBall.y, toStep.ball.x, toStep.ball.y);
+            ballArcTable = buildBezierArcTable(fromStep.ball.x, fromStep.ball.y, cx, cy, toStep.ball.x, toStep.ball.y);
+            if (ballArcTable.total > maxDist) maxDist = ballArcTable.total;
+          } else {
+            const bd = Math.hypot(toStep.ball.x - fromStep.ball.x, toStep.ball.y - fromStep.ball.y);
+            if (bd > maxDist) maxDist = bd;
+          }
+        }
+
+        const durationMs = maxDist > 1 ? Math.max(220, Math.round(maxDist * SPEED_MS_PER_PX)) : 350;
+        segments.push({
+          fromIdx: i,
+          toIdx: i + 1,
+          fromStep,
+          toStep,
+          arcTables,
+          sameHolder,
+          ballArcTable,
+          startMs: cursorMs,
+          endMs: cursorMs + durationMs,
+          durationMs
+        });
+        cursorMs += durationMs;
+      }
+
+      const totalDurationMs = Math.max(300, cursorMs);
+      const FPS = 12;
+      const frameStepMs = Math.round(1000 / FPS);
+      const totalFrames = Math.min(72, Math.max(10, Math.ceil(totalDurationMs / frameStepMs) + 1));
+
+      // 3. 오프스크린 캔버스 크기 결정
+      const vb = (courtSvgEl.getAttribute('viewBox') || '0 0 600 585').split(/\s+/).map(Number);
+      const vbW = vb[2] || 600;
+      const vbH = vb[3] || 585;
+      const targetW = (patternState.courtType === 'full') ? 340 : 420;
+      const targetH = Math.round(targetW * (vbH / vbW));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+      const frames = [];
+      let lastSegIdx = -1;
+
+      for (let f = 0; f < totalFrames; f++) {
+        const elapsed = (f === totalFrames - 1) ? totalDurationMs : (f / (totalFrames - 1)) * totalDurationMs;
+        let segIdx = segments.length - 1;
+        for (let i = 0; i < segments.length; i++) {
+          if (elapsed < segments[i].endMs) {
+            segIdx = i;
+            break;
+          }
+        }
+        const seg = segments[segIdx];
+
+        if (segIdx !== lastSegIdx) {
+          lastSegIdx = segIdx;
+          renderPatternTrajectories(seg.toIdx);
+        }
+
+        const t = Math.max(0, Math.min(1, (elapsed - seg.startMs) / seg.durationMs));
+        const { fromStep, toStep, arcTables, sameHolder, ballArcTable } = seg;
+
+        boardPlayers.forEach(p => {
+          const pFrom = fromStep.players.find(item => item.id === p.id) || p;
+          const pTo = toStep.players.find(item => item.id === p.id) || pFrom;
+          const table = arcTables[p.id];
+          if (table) {
+            const pos = sampleArcTable(table, t);
+            p.x = pos.x;
+            p.y = pos.y;
+          } else {
+            p.x = pFrom.x + (pTo.x - pFrom.x) * t;
+            p.y = pFrom.y + (pTo.y - pFrom.y) * t;
+          }
+          p.angle = lerpAngle(pFrom.angle || 0, pTo.angle || 0, t);
+          p.hasBall = (t < 0.5) ? pFrom.hasBall : pTo.hasBall;
+        });
+
+        if (sameHolder) {
+          const holder = boardPlayers.find(p => p.id === fromStep.ball.holderId);
+          if (holder) {
+            boardBall.x = holder.x;
+            boardBall.y = holder.y;
+            boardBall.holderId = holder.id;
+          }
+        } else {
+          boardBall.holderId = null;
+          if (ballArcTable) {
+            const pos = sampleArcTable(ballArcTable, t);
+            boardBall.x = pos.x;
+            boardBall.y = pos.y;
+          } else {
+            boardBall.x = fromStep.ball.x + (toStep.ball.x - fromStep.ball.x) * t;
+            boardBall.y = fromStep.ball.y + (toStep.ball.y - fromStep.ball.y) * t;
+          }
+        }
+
+        updateBoardPositionsOnly();
+        if (toStep.isShot && boardBallElement) {
+          const arcScale = 0.82 + 0.42 * Math.sin(Math.PI * t);
+          boardBallElement.setAttribute('transform', `translate(${boardBall.x}, ${boardBall.y}) scale(${arcScale.toFixed(3)})`);
+        }
+
+        const stepBadge = toStep.isShot
+          ? `${patternState.title || '전술 패턴'} · 🏀 슛!`
+          : `${patternState.title || '전술 패턴'} · ${seg.fromIdx + 1}단계 → ${seg.toIdx + 1}단계`;
+
+        await rasterizeCourtSvgToCanvas(canvas, ctx, targetW, targetH, stepBadge);
+        const imgData = ctx.getImageData(0, 0, targetW, targetH);
+
+        // 첫 프레임은 0.35초, 마지막 프레임은 0.85초 멈춤으로 보기 편하게 구성
+        let delayCs = Math.max(6, Math.round(frameStepMs / 10));
+        if (f === 0) delayCs = 35;
+        else if (f === totalFrames - 1) delayCs = 85;
+
+        frames.push({ rgba: new Uint8ClampedArray(imgData.data), delayCs });
+
+        const pct = Math.round(10 + ((f + 1) / totalFrames) * 65);
+        if (patternGifProgressBar) patternGifProgressBar.style.width = `${pct}%`;
+        if (patternGifProgressText) patternGifProgressText.textContent = `프레임 캡처 중... (${f + 1}/${totalFrames})`;
+      }
+
+      // 4. GIF89a 인코딩
+      if (patternGifProgressBar) patternGifProgressBar.style.width = '85%';
+      if (patternGifProgressText) patternGifProgressText.textContent = 'GIF 파일 인코딩 중... (잠시만요!)';
+      await new Promise(r => setTimeout(r, 30));
+
+      const gifBlob = encodeGif89a(frames, targetW, targetH);
+      if (currentGifObjectUrl) URL.revokeObjectURL(currentGifObjectUrl);
+      currentGifObjectUrl = URL.createObjectURL(gifBlob);
+
+      const safeTitle = (patternState.title || 'basketball-pattern').replace(/[\\/:*?"<>|]/g, '_');
+      const sizeKb = Math.round(gifBlob.size / 1024);
+
+      if (patternGifProgressBar) patternGifProgressBar.style.width = '100%';
+      if (patternGifProgressBox) patternGifProgressBox.classList.add('hidden');
+      if (patternGifPreviewBox) patternGifPreviewBox.classList.remove('hidden');
+      if (patternGifPreviewImg) patternGifPreviewImg.src = currentGifObjectUrl;
+      if (patternGifMetaText) patternGifMetaText.textContent = `해상도 ${targetW}×${targetH} · ${totalFrames}프레임 · 약 ${sizeKb}KB`;
+      if (patternGifModalTitle) patternGifModalTitle.textContent = '🎉 전술 GIF 완성!';
+      if (patternGifModalSub) patternGifModalSub.textContent = '아래 미리보기를 확인하고 GIF 파일로 다운로드하세요!';
+      if (patternGifDownloadBtn) {
+        patternGifDownloadBtn.href = currentGifObjectUrl;
+        patternGifDownloadBtn.download = `${safeTitle}.gif`;
+        patternGifDownloadBtn.classList.remove('hidden');
+      }
+      sfx.playCorrect();
+    } catch (err) {
+      console.error('GIF 생성 오류:', err);
+      alert(`GIF 생성 중 오류가 발생했습니다.\n(${err.message || err})`);
+      closePatternGifModal();
+    } finally {
+      isExportingGif = false;
+      if (patternGifBtn) patternGifBtn.disabled = false;
+      loadPatternStep(prevStepIdx);
+    }
   }
 
   async function updateSavedPatternCount() {
@@ -4469,6 +4998,33 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (patternSaveBtn) {
     patternSaveBtn.addEventListener('click', saveCurrentPattern);
+  }
+
+  if (patternGifBtn) {
+    patternGifBtn.addEventListener('click', () => {
+      sfx.playClick();
+      exportPatternToGif();
+    });
+  }
+
+  if (closePatternGifModalBtn) {
+    closePatternGifModalBtn.addEventListener('click', () => {
+      sfx.playClick();
+      closePatternGifModal();
+    });
+  }
+
+  if (closePatternGifModalBottomBtn) {
+    closePatternGifModalBottomBtn.addEventListener('click', () => {
+      sfx.playClick();
+      closePatternGifModal();
+    });
+  }
+
+  if (patternGifModal) {
+    patternGifModal.addEventListener('click', (e) => {
+      if (e.target === patternGifModal) closePatternGifModal();
+    });
   }
 
   if (patternMyListBtn) {
@@ -5186,7 +5742,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const gameAimArrowGroup = document.getElementById('gameAimArrowGroup');
   const gameAimArrowLine = document.getElementById('gameAimArrowLine');
   const gameAimArrowHead = document.getElementById('gameAimArrowHead');
+  const gameAimMeterGroup = document.getElementById('gameAimMeterGroup');
+  const svgAimMeterBg = document.getElementById('svgAimMeterBg');
+  const svgAimZoneGood = document.getElementById('svgAimZoneGood');
+  const svgAimZonePerfect = document.getElementById('svgAimZonePerfect');
+  const svgAimNeedle = document.getElementById('svgAimNeedle');
+  const svgAimStatusText = document.getElementById('svgAimStatusText');
   const gamePowerMeterGroup = document.getElementById('gamePowerMeterGroup');
+  const svgPowerMeterBg = document.getElementById('svgPowerMeterBg');
   const svgPowerZoneGood = document.getElementById('svgPowerZoneGood');
   const svgPowerZonePerfect = document.getElementById('svgPowerZonePerfect');
   const svgPowerFillBar = document.getElementById('svgPowerFillBar');
@@ -5204,18 +5767,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const gameSaveRankBtn = document.getElementById('gameSaveRankBtn');
   const gamePlayAgainBtn = document.getElementById('gamePlayAgainBtn');
 
-  const aimGaugeBox = document.getElementById('aimGaugeBox');
-  const aimGaugeStatus = document.getElementById('aimGaugeStatus');
-  const aimZoneGood = document.getElementById('aimZoneGood');
-  const aimZonePerfect = document.getElementById('aimZonePerfect');
-  const aimGaugeNeedle = document.getElementById('aimGaugeNeedle');
-
-  const powerGaugeBox = document.getElementById('powerGaugeBox');
-  const powerGaugeStatus = document.getElementById('powerGaugeStatus');
-  const powerZoneGood = document.getElementById('powerZoneGood');
-  const powerZonePerfect = document.getElementById('powerZonePerfect');
-  const powerGaugeNeedle = document.getElementById('powerGaugeNeedle');
-
+  const gamePhaseTitle = document.getElementById('gamePhaseTitle');
+  const gamePhaseHint = document.getElementById('gamePhaseHint');
   const gameShootBtn = document.getElementById('gameShootBtn');
   const gameLeaderboardList = document.getElementById('gameLeaderboardList');
 
@@ -5267,21 +5820,16 @@ document.addEventListener('DOMContentLoaded', () => {
     shootGame.aimTargetCenter = aimCenter;
     shootGame.powerTargetCenter = powerCenter;
 
-    if (aimZoneGood) {
-      aimZoneGood.style.left = `${(aimCenter - halfGood).toFixed(2)}%`;
-      aimZoneGood.style.width = `${goodWidth.toFixed(2)}%`;
+    // 코트 좌측 세로 방향 게이지(SVG height=200)의 적정/퍼펙트 구간 동기화
+    if (svgAimZoneGood) {
+      const topY = 200 - (aimCenter + halfGood) * 2;
+      svgAimZoneGood.setAttribute('y', topY.toFixed(1));
+      svgAimZoneGood.setAttribute('height', (goodWidth * 2).toFixed(1));
     }
-    if (aimZonePerfect) {
-      aimZonePerfect.style.left = `${(aimCenter - halfPerf).toFixed(2)}%`;
-      aimZonePerfect.style.width = `${perfectWidth.toFixed(2)}%`;
-    }
-    if (powerZoneGood) {
-      powerZoneGood.style.left = `${(powerCenter - halfGood).toFixed(2)}%`;
-      powerZoneGood.style.width = `${goodWidth.toFixed(2)}%`;
-    }
-    if (powerZonePerfect) {
-      powerZonePerfect.style.left = `${(powerCenter - halfPerf).toFixed(2)}%`;
-      powerZonePerfect.style.width = `${perfectWidth.toFixed(2)}%`;
+    if (svgAimZonePerfect) {
+      const perfTopY = 200 - (aimCenter + halfPerf) * 2;
+      svgAimZonePerfect.setAttribute('y', perfTopY.toFixed(1));
+      svgAimZonePerfect.setAttribute('height', (perfectWidth * 2).toFixed(1));
     }
 
     // 코트 우측 세로 세기 미터(SVG height=200, 바닥 200=0%, 꼭대기 0=100%)의 적정/퍼펙트 구간 동기화
@@ -5298,15 +5846,16 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateCourtVisualGuides() {
-    const showAim = (shootGame.phase === 'aim' || shootGame.phase === 'power');
-    const showPower = (shootGame.phase === 'power');
+    const showAimArrow = (shootGame.phase === 'aim' || shootGame.phase === 'power');
+    const showMeters = (shootGame.phase !== 'gameover');
+    const { goodWidth } = getZoneWidths(shootGame.madeCount);
 
+    // 1. 코트 중앙 방향 조준 화살표
     if (gameAimArrowGroup) {
-      gameAimArrowGroup.style.display = showAim ? 'block' : 'none';
-      if (showAim) {
+      gameAimArrowGroup.style.display = showAimArrow ? 'block' : 'none';
+      if (showAimArrow) {
         const curAim = (shootGame.phase === 'power') ? shootGame.lockedAimPos : shootGame.aimPos;
         const curTarget = (shootGame.phase === 'power') ? shootGame.lockedAimTarget : shootGame.aimTargetCenter;
-        const { goodWidth } = getZoneWidths(shootGame.madeCount);
         const inZone = Math.abs(curAim - curTarget) <= (goodWidth / 2);
 
         // aimPos(0~100)를 공(300,342) 기준 골대 좌우 각도(-36도 ~ +36도)로 변환
@@ -5330,59 +5879,113 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     }
 
-    if (gamePowerMeterGroup) {
-      gamePowerMeterGroup.style.display = showPower ? 'block' : 'none';
-      if (showPower) {
-        const p = Math.max(0, Math.min(100, shootGame.powerPos));
-        const fillH = p * 2;
-        const topY = 200 - fillH;
-        const { goodWidth } = getZoneWidths(shootGame.madeCount);
-        const inPowerZone = Math.abs(p - shootGame.powerTargetCenter) <= (goodWidth / 2);
+    // 2. 코트 좌측 방향 게이지 (1단계: 먼저 이동 -> 2단계: 고정)
+    if (gameAimMeterGroup) {
+      gameAimMeterGroup.style.display = showMeters ? 'block' : 'none';
+      if (showMeters) {
+        const isAimActive = (shootGame.phase === 'aim');
+        const curAim = isAimActive ? shootGame.aimPos : shootGame.lockedAimPos;
+        const curTarget = isAimActive ? shootGame.aimTargetCenter : shootGame.lockedAimTarget;
+        const clampedAim = Math.max(0, Math.min(100, curAim));
+        const aimY = 200 - clampedAim * 2;
+        const inAimZone = Math.abs(clampedAim - curTarget) <= (goodWidth / 2);
 
-        if (svgPowerFillBar) {
-          svgPowerFillBar.setAttribute('y', topY.toFixed(1));
-          svgPowerFillBar.setAttribute('height', fillH.toFixed(1));
-          svgPowerFillBar.setAttribute('fill', inPowerZone ? '#22c55e' : '#f97316');
+        gameAimMeterGroup.setAttribute('opacity', isAimActive ? '1' : '0.62');
+        if (svgAimMeterBg) {
+          svgAimMeterBg.setAttribute('stroke', isAimActive ? '#fde047' : (inAimZone ? '#22c55e' : '#94a3b8'));
+          svgAimMeterBg.setAttribute('stroke-width', isAimActive ? '2.4' : '1.5');
         }
-        if (svgPowerNeedle) {
-          svgPowerNeedle.setAttribute('y', (topY - 3).toFixed(1));
+        if (svgAimNeedle) {
+          svgAimNeedle.setAttribute('y', (aimY - 3).toFixed(1));
         }
-        if (svgPowerPercentText) {
-          svgPowerPercentText.textContent = `${Math.round(p)}%`;
-          svgPowerPercentText.setAttribute('fill', inPowerZone ? '#4ade80' : '#fde047');
+        if (svgAimStatusText) {
+          if (!isAimActive) {
+            svgAimStatusText.textContent = '고정✓';
+            svgAimStatusText.setAttribute('fill', inAimZone ? '#4ade80' : '#cbd5e1');
+          } else if (inAimZone) {
+            svgAimStatusText.textContent = '중앙!';
+            svgAimStatusText.setAttribute('fill', '#4ade80');
+          } else {
+            svgAimStatusText.textContent = (clampedAim < curTarget) ? '왼쪽' : '오른쪽';
+            svgAimStatusText.setAttribute('fill', '#fde047');
+          }
+        }
+      }
+    }
+
+    // 3. 코트 우측 세기 게이지 (1단계: 대기 정지 -> 2단계: 활성화 이동)
+    if (gamePowerMeterGroup) {
+      gamePowerMeterGroup.style.display = showMeters ? 'block' : 'none';
+      if (showMeters) {
+        const isPowerActive = (shootGame.phase === 'power');
+        const isWaiting = (shootGame.phase === 'aim');
+
+        gamePowerMeterGroup.setAttribute('opacity', isPowerActive ? '1' : (isWaiting ? '0.42' : '0.62'));
+        if (svgPowerMeterBg) {
+          svgPowerMeterBg.setAttribute('stroke', isPowerActive ? '#fde047' : 'rgba(255,255,255,0.22)');
+          svgPowerMeterBg.setAttribute('stroke-width', isPowerActive ? '2.4' : '1.5');
+        }
+
+        if (isWaiting) {
+          if (svgPowerFillBar) {
+            svgPowerFillBar.setAttribute('y', '200');
+            svgPowerFillBar.setAttribute('height', '0');
+            svgPowerFillBar.setAttribute('fill', '#f97316');
+          }
+          if (svgPowerNeedle) {
+            svgPowerNeedle.setAttribute('y', '197');
+          }
+          if (svgPowerPercentText) {
+            svgPowerPercentText.textContent = '대기';
+            svgPowerPercentText.setAttribute('fill', '#94a3b8');
+          }
+        } else {
+          const p = Math.max(0, Math.min(100, shootGame.powerPos));
+          const fillH = p * 2;
+          const topY = 200 - fillH;
+          const inPowerZone = Math.abs(p - shootGame.powerTargetCenter) <= (goodWidth / 2);
+
+          if (svgPowerFillBar) {
+            svgPowerFillBar.setAttribute('y', topY.toFixed(1));
+            svgPowerFillBar.setAttribute('height', fillH.toFixed(1));
+            svgPowerFillBar.setAttribute('fill', inPowerZone ? '#22c55e' : '#f97316');
+          }
+          if (svgPowerNeedle) {
+            svgPowerNeedle.setAttribute('y', (topY - 3).toFixed(1));
+          }
+          if (svgPowerPercentText) {
+            svgPowerPercentText.textContent = `${Math.round(p)}%`;
+            svgPowerPercentText.setAttribute('fill', inPowerZone ? '#4ade80' : '#fde047');
+          }
         }
       }
     }
   }
 
   function updateGamePhaseUI() {
-    // 하단 게이지는 현재 단계에 해당하는 1개만 깔끔하게 표시!
-    if (aimGaugeBox) {
-      aimGaugeBox.classList.toggle('hidden', shootGame.phase !== 'aim');
-      aimGaugeBox.classList.toggle('active-gauge', shootGame.phase === 'aim');
-      aimGaugeBox.classList.remove('locked-gauge');
-    }
-    if (powerGaugeBox) {
-      powerGaugeBox.classList.toggle('hidden', shootGame.phase === 'aim');
-      powerGaugeBox.classList.toggle('active-gauge', shootGame.phase === 'power');
-      powerGaugeBox.classList.toggle('locked-gauge', shootGame.phase === 'flying');
-    }
-
-    if (aimGaugeStatus) {
-      aimGaugeStatus.textContent = '코트 위 방향 화살표를 보고 클릭하세요!';
-    }
-    if (powerGaugeStatus) {
-      if (shootGame.phase === 'power') powerGaugeStatus.textContent = '오른쪽 세기 강도가 초록 구간일 때 클릭!';
-      else powerGaugeStatus.textContent = '슛 발사!';
+    if (gamePhaseTitle && gamePhaseHint) {
+      if (shootGame.phase === 'aim') {
+        gamePhaseTitle.textContent = '① 방향 맞추기 (왼쪽 게이지)';
+        gamePhaseHint.textContent = '왼쪽 방향 게이지가 초록 구간일 때 클릭!';
+      } else if (shootGame.phase === 'power') {
+        gamePhaseTitle.textContent = '② 던지는 세기 (오른쪽 게이지)';
+        gamePhaseHint.textContent = '오른쪽 세기 게이지가 초록 구간일 때 클릭!';
+      } else if (shootGame.phase === 'flying') {
+        gamePhaseTitle.textContent = '🏀 슛 발사!';
+        gamePhaseHint.textContent = '공이 골대로 날아가고 있어요!';
+      } else {
+        gamePhaseTitle.textContent = '🏆 게임 종료';
+        gamePhaseHint.textContent = '다시 도전해보세요!';
+      }
     }
 
     if (gameShootBtn) {
       if (shootGame.phase === 'aim') {
         gameShootBtn.disabled = false;
-        gameShootBtn.textContent = '🎯 1단계: 방향 맞추기! (클릭 / Space)';
+        gameShootBtn.textContent = '🎯 1단계: 왼쪽 방향 맞추기! (클릭 / Space)';
       } else if (shootGame.phase === 'power') {
         gameShootBtn.disabled = false;
-        gameShootBtn.textContent = '💪 2단계: 세기 맞추고 슛! (클릭 / Space)';
+        gameShootBtn.textContent = '💪 2단계: 오른쪽 세기 맞추고 슛! (클릭 / Space)';
       } else {
         gameShootBtn.disabled = true;
         gameShootBtn.textContent = shootGame.phase === 'gameover' ? '게임 종료' : '🏀 슛 날아가는 중...';
@@ -5517,7 +6120,7 @@ document.addEventListener('DOMContentLoaded', () => {
       updateGaugeZonesUI();
     }
 
-    // 2. 현재 활성화된 게이지 바늘 이동
+    // 2. 현재 활성화된 게이지 바늘만 순서대로 이동 (1단계 왼쪽 방향 -> 2단계 오른쪽 세기)
     const baseSpeed = 68 + Math.min(48, shootGame.madeCount * 4.5);
     if (shootGame.phase === 'aim') {
       shootGame.aimPos += shootGame.aimDir * baseSpeed * dt;
@@ -5528,7 +6131,6 @@ document.addEventListener('DOMContentLoaded', () => {
         shootGame.aimPos = 0;
         shootGame.aimDir = 1;
       }
-      if (aimGaugeNeedle) aimGaugeNeedle.style.left = `${shootGame.aimPos}%`;
     } else if (shootGame.phase === 'power') {
       shootGame.powerPos += shootGame.powerDir * (baseSpeed * 1.06) * dt;
       if (shootGame.powerPos >= 100) {
@@ -5538,10 +6140,9 @@ document.addEventListener('DOMContentLoaded', () => {
         shootGame.powerPos = 0;
         shootGame.powerDir = 1;
       }
-      if (powerGaugeNeedle) powerGaugeNeedle.style.left = `${shootGame.powerPos}%`;
     }
 
-    // 코트 위 방향 화살표 & 세로 세기 강도 미터 실시간 갱신
+    // 코트 위 방향 화살표 + 좌측 방향 게이지 & 우측 세기 게이지 실시간 갱신
     updateCourtVisualGuides();
 
     shootGame.rafId = requestAnimationFrame(gameLoop);
@@ -5567,8 +6168,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
       if (gameHoopBackGroup) gameHoopBackGroup.setAttribute('transform', 'translate(0, 0)');
       if (gameHoopFrontGroup) gameHoopFrontGroup.setAttribute('transform', 'translate(0, 0)');
-      if (aimGaugeNeedle) aimGaugeNeedle.style.left = '12%';
-      if (powerGaugeNeedle) powerGaugeNeedle.style.left = '12%';
       if (gameOverOverlay) gameOverOverlay.classList.add('hidden');
       if (gameResultBanner) gameResultBanner.classList.add('hidden');
       resetGameBallToReady();

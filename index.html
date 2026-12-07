@@ -211,6 +211,9 @@
         <button id="patternSaveBtn" class="pattern-save-btn" title="전체 전술을 보관함에 저장">
           <span>💾 전체 저장</span>
         </button>
+        <button id="patternGifBtn" class="pattern-gif-btn" title="현재 전술 움직임을 움직이는 GIF 이미지로 만들기">
+          <span>🎞️ GIF 생성</span>
+        </button>
         <button id="patternMyListBtn" class="pattern-load-btn" title="저장한 내 전술 목록 보기">
           <span>📑 내 전술 (<span id="savedPatternCount">0</span>)</span>
         </button>
@@ -582,10 +585,25 @@
           <polygon id="gameAimArrowHead" points="0,-152 -11,-132 11,-132" fill="#fde047" stroke="#0f172a" stroke-width="1.5" stroke-linejoin="round"/>
         </g>
 
-        <!-- 코트 우측 실시간 세기 강도 세로 미터 (올라갔다 내려갔다!) -->
+        <!-- 코트 좌측 실시간 방향 게이지 (1단계: 먼저 이동) -->
+        <g id="gameAimMeterGroup" transform="translate(48, 96)">
+          <rect id="svgAimMeterBg" x="-18" y="-26" width="54" height="262" rx="12" fill="rgba(15, 23, 42, 0.78)" stroke="#fde047" stroke-width="2"/>
+          <text x="9" y="-9" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="800" font-family="'Noto Sans KR', sans-serif">① 방향</text>
+          <!-- 세로 트랙 (height: 200, 바닥 200=왼쪽 0%, 꼭대기 0=오른쪽 100%) -->
+          <rect x="0" y="0" width="18" height="200" rx="9" fill="#334155" stroke="#94a3b8" stroke-width="1.4"/>
+          <!-- 적정 방향 초록 구간 -->
+          <rect id="svgAimZoneGood" x="1" y="68" width="16" height="64" fill="#10b981" opacity="0.78"/>
+          <!-- 퍼펙트 방향 노랑 구간 -->
+          <rect id="svgAimZonePerfect" x="1" y="90" width="16" height="20" fill="#fde047" opacity="0.92"/>
+          <!-- 현재 방향 수평 바늘 -->
+          <rect id="svgAimNeedle" x="-6" y="97" width="30" height="6" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+          <text id="svgAimStatusText" x="9" y="222" text-anchor="middle" fill="#fde047" font-size="11" font-weight="800" font-family="'Noto Sans KR', sans-serif">중앙</text>
+        </g>
+
+        <!-- 코트 우측 실시간 세기 강도 세로 미터 (2단계: 방향 고정 후 이동) -->
         <g id="gamePowerMeterGroup" transform="translate(534, 96)">
-          <rect x="-18" y="-26" width="54" height="262" rx="12" fill="rgba(15, 23, 42, 0.72)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
-          <text x="9" y="-9" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="800" font-family="'Noto Sans KR', sans-serif">세기</text>
+          <rect id="svgPowerMeterBg" x="-18" y="-26" width="54" height="262" rx="12" fill="rgba(15, 23, 42, 0.78)" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
+          <text x="9" y="-9" text-anchor="middle" fill="#e2e8f0" font-size="11" font-weight="800" font-family="'Noto Sans KR', sans-serif">② 세기</text>
           <!-- 세로 트랙 (height: 200, y: 0..200 -> 바닥 200이 0%, 꼭대기 0이 100%) -->
           <rect x="0" y="0" width="18" height="200" rx="9" fill="#334155" stroke="#94a3b8" stroke-width="1.4"/>
           <!-- 적정 세기 초록 구간 -->
@@ -593,10 +611,10 @@
           <!-- 퍼펙트 세기 구간 -->
           <rect id="svgPowerZonePerfect" x="1" y="90" width="16" height="20" fill="#fde047" opacity="0.92"/>
           <!-- 아래에서 위로 올라갔다 내려갔다 하는 강도 막대 -->
-          <rect id="svgPowerFillBar" x="2" y="100" width="14" height="100" rx="7" fill="#f97316" opacity="0.85"/>
+          <rect id="svgPowerFillBar" x="2" y="200" width="14" height="0" rx="7" fill="#f97316" opacity="0.85"/>
           <!-- 현재 강도 수평 바늘 -->
-          <rect id="svgPowerNeedle" x="-6" y="97" width="30" height="6" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
-          <text id="svgPowerPercentText" x="9" y="222" text-anchor="middle" fill="#fde047" font-size="11.5" font-weight="800" font-family="'Noto Sans KR', sans-serif">50%</text>
+          <rect id="svgPowerNeedle" x="-6" y="197" width="30" height="6" rx="3" fill="#ffffff" stroke="#0f172a" stroke-width="1.6"/>
+          <text id="svgPowerPercentText" x="9" y="222" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="800" font-family="'Noto Sans KR', sans-serif">대기</text>
         </g>
 
         <!-- 농구공 (애니메이션 대상) -->
@@ -640,44 +658,12 @@
       </div>
     </div>
 
-    <!-- 2단 타이밍 게이지 (1. 방향 / 2. 세기) & 슛 버튼 -->
+    <!-- 슛 조작 버튼 & 안내 (좌측 ①방향 → 우측 ②세기 순서로 이동) -->
     <div class="game-controls-card">
-      <!-- 1. 방향 게이지 -->
-      <div class="gauge-box active-gauge" id="aimGaugeBox">
-        <div class="gauge-header-row">
-          <span class="gauge-title">① 방향 (좌 ↔ 우)</span>
-          <span class="gauge-hint" id="aimGaugeStatus">진행 중 — 클릭해서 방향을 맞추세요!</span>
-        </div>
-        <div class="timing-gauge-track">
-          <div class="gauge-zone-good" id="aimZoneGood" style="left: 34%; width: 32%;"></div>
-          <div class="gauge-zone-perfect" id="aimZonePerfect" style="left: 45%; width: 10%;"></div>
-          <div class="gauge-needle" id="aimGaugeNeedle" style="left: 50%;"></div>
-        </div>
-        <div class="gauge-labels-row">
-          <span>왼쪽</span>
-          <span class="label-good">골대 정중앙</span>
-          <span>오른쪽</span>
-        </div>
+      <div class="gauge-header-row" style="margin-bottom: 4px;">
+        <span class="gauge-title" id="gamePhaseTitle">① 방향 맞추기 (왼쪽 게이지)</span>
+        <span class="gauge-hint" id="gamePhaseHint">왼쪽 방향 게이지가 초록 구간일 때 클릭!</span>
       </div>
-
-      <!-- 2. 세기 게이지 -->
-      <div class="gauge-box" id="powerGaugeBox">
-        <div class="gauge-header-row">
-          <span class="gauge-title">② 던지는 세기 (약함 ↔ 강함)</span>
-          <span class="gauge-hint" id="powerGaugeStatus">방향을 맞추면 시작됩니다</span>
-        </div>
-        <div class="timing-gauge-track">
-          <div class="gauge-zone-good" id="powerZoneGood" style="left: 34%; width: 32%;"></div>
-          <div class="gauge-zone-perfect" id="powerZonePerfect" style="left: 45%; width: 10%;"></div>
-          <div class="gauge-needle" id="powerGaugeNeedle" style="left: 50%;"></div>
-        </div>
-        <div class="gauge-labels-row">
-          <span>약함</span>
-          <span class="label-good">적정 세기</span>
-          <span>강함</span>
-        </div>
-      </div>
-
       <button id="gameShootBtn" class="game-shoot-btn">🎯 1단계: 방향 맞추기! (클릭 / Space)</button>
     </div>
 
@@ -843,6 +829,41 @@
 
       <div class="modal-footer" style="margin-top:16px;">
         <button id="closePatternListModalBottomBtn" class="pill-btn role-btn defense-btn" style="width:100%; justify-content:center;">
+          닫기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 전술 GIF 생성 & 미리보기 모달 -->
+  <div id="patternGifModal" class="guide-modal-backdrop hidden">
+    <div class="guide-modal-content pattern-gif-modal-content">
+      <button id="closePatternGifModalBtn" class="modal-close-btn" title="닫기" aria-label="창 닫기">&times;</button>
+      <div class="modal-header" style="margin-bottom: 12px;">
+        <span class="modal-tag">🎞️ 움직이는 전술 GIF</span>
+        <h2 class="modal-main-title" id="patternGifModalTitle" style="margin-top: 6px;">전술 GIF 생성 중...</h2>
+        <p class="modal-subtitle" id="patternGifModalSub">잠시만 기다리면 움직이는 전술 이미지가 완성됩니다!</p>
+      </div>
+
+      <!-- 생성 진행률 바 -->
+      <div id="patternGifProgressBox" class="gif-progress-box">
+        <div class="gif-progress-track">
+          <div id="patternGifProgressBar" class="gif-progress-bar" style="width: 0%;"></div>
+        </div>
+        <div id="patternGifProgressText" class="gif-progress-text">프레임 준비 중... (0%)</div>
+      </div>
+
+      <!-- 완성된 GIF 미리보기 -->
+      <div id="patternGifPreviewBox" class="gif-preview-box hidden">
+        <img id="patternGifPreviewImg" class="gif-preview-img" alt="생성된 전술 GIF 미리보기" />
+        <div id="patternGifMetaText" class="gif-meta-text"></div>
+      </div>
+
+      <div class="modal-footer" style="margin-top: 14px;">
+        <a id="patternGifDownloadBtn" class="primary-action-btn hidden" download="basketball-pattern.gif" style="text-decoration:none;">
+          <span>⬇️</span> GIF 파일 다운로드
+        </a>
+        <button id="closePatternGifModalBottomBtn" class="pill-btn role-btn defense-btn" style="justify-content:center;">
           닫기
         </button>
       </div>
