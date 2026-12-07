@@ -4963,7 +4963,9 @@ document.addEventListener('DOMContentLoaded', () => {
           }
         }
 
-        const durationMs = maxDist > 1 ? Math.max(220, Math.round(maxDist * SPEED_MS_PER_PX)) : 350;
+        const durationMs = maxDist > 1
+          ? Math.max(Math.round(150 / speedFactor), Math.round(maxDist * SPEED_MS_PER_PX))
+          : Math.round(300 / speedFactor);
         segments.push({
           fromIdx: i,
           toIdx: i + 1,
@@ -4982,7 +4984,8 @@ document.addEventListener('DOMContentLoaded', () => {
       const totalDurationMs = Math.max(300, cursorMs);
       const FPS = 12;
       const frameStepMs = Math.round(1000 / FPS);
-      const totalFrames = Math.min(72, Math.max(10, Math.ceil(totalDurationMs / frameStepMs) + 1));
+      const totalFrames = Math.min(90, Math.max(10, Math.ceil(totalDurationMs / frameStepMs) + 1));
+      const actualFrameMs = totalDurationMs / Math.max(1, totalFrames - 1);
 
       // 3. 오프스크린 캔버스 크기 결정
       const vb = (courtSvgEl.getAttribute('viewBox') || '0 0 600 585').split(/\s+/).map(Number);
@@ -5059,17 +5062,19 @@ document.addEventListener('DOMContentLoaded', () => {
           boardBallElement.setAttribute('transform', `translate(${boardBall.x}, ${boardBall.y}) scale(${arcScale.toFixed(3)})`);
         }
 
+        const fromLbl = getPatternStepLabel(seg.fromStep, seg.fromIdx);
+        const toLbl = getPatternStepLabel(seg.toStep, seg.toIdx);
         const stepBadge = toStep.isShot
           ? `${patternState.title || '전술 패턴'} · 🏀 슛!`
-          : `${patternState.title || '전술 패턴'} · ${seg.fromIdx + 1}단계 → ${seg.toIdx + 1}단계`;
+          : `${patternState.title || '전술 패턴'} · ${fromLbl} → ${toLbl}`;
 
         await rasterizeCourtSvgToCanvas(canvas, ctx, targetW, targetH, stepBadge);
         const imgData = ctx.getImageData(0, 0, targetW, targetH);
 
-        // 첫 프레임은 0.35초, 마지막 프레임은 0.85초 멈춤으로 보기 편하게 구성
-        let delayCs = Math.max(6, Math.round(frameStepMs / 10));
-        if (f === 0) delayCs = 35;
-        else if (f === totalFrames - 1) delayCs = 85;
+        // 실제 배속에 맞춘 프레임 간격 계산 (최대 프레임 제한에 걸려도 배속이 정확히 유지됨)
+        let delayCs = Math.max(4, Math.round(actualFrameMs / 10));
+        if (f === 0) delayCs = Math.max(delayCs, 35);
+        else if (f === totalFrames - 1) delayCs = Math.max(delayCs, 85);
 
         frames.push({ rgba: new Uint8ClampedArray(imgData.data), delayCs });
 
@@ -5094,7 +5099,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (patternGifProgressBox) patternGifProgressBox.classList.add('hidden');
       if (patternGifPreviewBox) patternGifPreviewBox.classList.remove('hidden');
       if (patternGifPreviewImg) patternGifPreviewImg.src = currentGifObjectUrl;
-      if (patternGifMetaText) patternGifMetaText.textContent = `해상도 ${targetW}×${targetH} · ${totalFrames}프레임 · 약 ${sizeKb}KB`;
+      if (patternGifMetaText) patternGifMetaText.textContent = `해상도 ${targetW}×${targetH} · ${speedFactor.toFixed(1)}x 배속 · ${totalFrames}프레임 · 약 ${sizeKb}KB`;
       if (patternGifModalTitle) patternGifModalTitle.textContent = '🎉 전술 GIF 완성!';
       if (patternGifModalSub) patternGifModalSub.textContent = '아래 미리보기를 확인하고 GIF 파일로 다운로드하세요!';
       if (patternGifDownloadBtn) {
