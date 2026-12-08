@@ -70,6 +70,10 @@
         <span class="tab-label">패턴 연습</span>
         <span class="tab-badge special-badge" id="badge_pattern">직접 만들기</span>
       </button>
+      <button class="mode-tab-btn pattern-study-tab-btn" data-mode="pattern_study">
+        <span class="tab-label">패턴 숙지</span>
+        <span class="tab-badge special-badge" id="badge_pattern_study">전술 퀴즈</span>
+      </button>
       <button class="mode-tab-btn board-tab-btn" data-mode="board">
         <span class="tab-label">자유 전술판</span>
         <span class="tab-badge special-badge">직접 드래그</span>
@@ -245,6 +249,39 @@
     <!-- 실시간 가이드 팁 안내문 -->
     <div class="pattern-helper-bar">
       <span id="patternStatusMsg">💡 <strong>1단계</strong>: 선수와 공을 시작 위치에 놓은 뒤 <strong>[저장]</strong>을 누르세요!</span>
+    </div>
+  </div>
+
+  <!-- 패턴 숙지 (저장된 전술 퀴즈 학습) 전용 컨트롤 바 -->
+  <div id="patternStudyBar" class="pattern-study-bar hidden">
+    <div class="study-top-row">
+      <div class="study-select-group">
+        <select id="studyPatternSelect" class="pattern-select study-pattern-select" title="공부할 저장 전술 선택">
+          <option value="">📚 저장된 전술 불러오는 중...</option>
+        </select>
+        <select id="studyPlayerSelect" class="pattern-select study-player-select" title="연습할 포지션(선수) 선택">
+          <option value="all">🎯 전체 (랜덤)</option>
+        </select>
+        <div class="pattern-court-toggle study-order-toggle" role="group" aria-label="출제 순서 선택">
+          <button type="button" id="studyOrderSeqBtn" class="court-toggle-btn active" data-order="seq" title="1단계부터 순서대로 풀기">순서대로</button>
+          <button type="button" id="studyOrderRandBtn" class="court-toggle-btn" data-order="rand" title="단계를 무작위로 섞어 풀기">랜덤</button>
+        </div>
+      </div>
+
+      <div class="study-action-group">
+        <div class="quiz-status-pill study-score-pill">
+          <span class="star-icon">⭐</span>
+          <span id="studyScoreText">맞힌 문제: 0 / 0</span>
+        </div>
+        <button id="studyPrevBtn" class="nav-arrow-btn" title="이전 문제">◀ 이전</button>
+        <button id="studyNextBtn" class="nav-arrow-btn" title="다음 문제">다음 ▶</button>
+        <button id="studyRevealBtn" class="study-util-btn" title="정답 위치와 움직임 보기">👀 정답 보기</button>
+        <button id="studyRestartBtn" class="study-util-btn" title="처음부터 다시 풀기">🔄 다시</button>
+      </div>
+    </div>
+
+    <div class="quiz-chips-scroller study-chips-scroller" id="studyChipsContainer">
+      <!-- 동적 생성: Q1, Q2, ... -->
     </div>
   </div>
 
@@ -524,6 +561,9 @@
             <path d="M -9 -9 L 9 9" stroke="#7c2d12" stroke-width="1.1" fill="none" pointer-events="none"/>
           </g>
         </g>
+
+        <!-- ================= 패턴 숙지 전용 A/B/C 위치 선택 마커 레이어 ================= -->
+        <g id="patternStudyChoicesGroup" class="pattern-study-choices hidden"></g>
 
         <!-- ================= 최상단 단일 플로팅 툴팁 레이어 (어떤 마커나 그래픽보다 항상 맨 위에 노출) ================= -->
         <g id="topTooltipLayer" class="top-tooltip-layer" pointer-events="none" style="opacity: 0; transition: opacity 0.15s ease;">

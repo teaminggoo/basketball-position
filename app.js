@@ -1900,6 +1900,20 @@ document.addEventListener('DOMContentLoaded', () => {
   const patternCloudPrompt = document.getElementById('patternCloudPrompt');
   const patternModalLoginBtn = document.getElementById('patternModalLoginBtn');
 
+  // 패턴 숙지 (저장 전술 퀴즈 학습) DOM 요소
+  const patternStudyBar = document.getElementById('patternStudyBar');
+  const studyPatternSelect = document.getElementById('studyPatternSelect');
+  const studyPlayerSelect = document.getElementById('studyPlayerSelect');
+  const studyOrderSeqBtn = document.getElementById('studyOrderSeqBtn');
+  const studyOrderRandBtn = document.getElementById('studyOrderRandBtn');
+  const studyScoreText = document.getElementById('studyScoreText');
+  const studyPrevBtn = document.getElementById('studyPrevBtn');
+  const studyNextBtn = document.getElementById('studyNextBtn');
+  const studyRevealBtn = document.getElementById('studyRevealBtn');
+  const studyRestartBtn = document.getElementById('studyRestartBtn');
+  const studyChipsContainer = document.getElementById('studyChipsContainer');
+  const patternStudyChoicesGroup = document.getElementById('patternStudyChoicesGroup');
+
   // Firebase 구글 로그인 UI DOM 요소
   const googleLoginBtn = document.getElementById('googleLoginBtn');
   const userProfileBox = document.getElementById('userProfileBox');
@@ -1986,6 +2000,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     if (patternListModal && !patternListModal.classList.contains('hidden')) {
       openPatternListModal();
+    }
+    if (currentMode === 'pattern_study' && typeof initPatternStudyMode === 'function') {
+      initPatternStudyMode();
     }
   }
 
@@ -2220,7 +2237,7 @@ document.addEventListener('DOMContentLoaded', () => {
       alert('죄송해요, 현재 브라우저는 음성 읽기 기능을 지원하지 않아요!');
       return;
     }
-    if (currentMode === 'board' || currentMode === 'pattern' || !modeData[currentMode]) return;
+    if (currentMode === 'board' || currentMode === 'pattern' || currentMode === 'pattern_study' || !modeData[currentMode]) return;
     window.speechSynthesis.cancel();
     const qList = modeData[currentMode];
     const q = qList[currentQuizIndex];
@@ -2250,26 +2267,45 @@ document.addEventListener('DOMContentLoaded', () => {
       currentMode = selectedMode;
 
       if (currentMode === 'board') {
+        stopPatternStudyAnim();
         if (quizNavBar) quizNavBar.classList.add('hidden');
         if (courtBottomQuizCard) courtBottomQuizCard.classList.add('hidden');
         if (instructionBanner) instructionBanner.classList.add('hidden');
         if (boardRotationToolbar) boardRotationToolbar.classList.add('hidden');
         if (patternControlsBar) patternControlsBar.classList.add('hidden');
+        if (patternStudyBar) patternStudyBar.classList.add('hidden');
+        if (patternStudyChoicesGroup) patternStudyChoicesGroup.classList.add('hidden');
         if (boardControlsBar) boardControlsBar.classList.remove('hidden');
         applyCourtLayout('board', currentBoardCourtType);
         initBoardMode();
       } else if (currentMode === 'pattern') {
+        stopPatternStudyAnim();
         if (quizNavBar) quizNavBar.classList.add('hidden');
         if (courtBottomQuizCard) courtBottomQuizCard.classList.add('hidden');
         if (instructionBanner) instructionBanner.classList.add('hidden');
         if (boardRotationToolbar) boardRotationToolbar.classList.add('hidden');
         if (boardControlsBar) boardControlsBar.classList.add('hidden');
+        if (patternStudyBar) patternStudyBar.classList.add('hidden');
+        if (patternStudyChoicesGroup) patternStudyChoicesGroup.classList.add('hidden');
         if (patternControlsBar) patternControlsBar.classList.remove('hidden');
         applyCourtLayout('pattern', patternState.courtType || 'half');
         initPatternMode();
-      } else {
+      } else if (currentMode === 'pattern_study') {
+        stopPatternPlay();
+        if (quizNavBar) quizNavBar.classList.add('hidden');
+        if (courtBottomQuizCard) courtBottomQuizCard.classList.add('hidden');
+        if (boardRotationToolbar) boardRotationToolbar.classList.add('hidden');
         if (boardControlsBar) boardControlsBar.classList.add('hidden');
         if (patternControlsBar) patternControlsBar.classList.add('hidden');
+        if (patternStudyBar) patternStudyBar.classList.remove('hidden');
+        if (instructionBanner) instructionBanner.classList.remove('hidden');
+        initPatternStudyMode();
+      } else {
+        stopPatternStudyAnim();
+        if (boardControlsBar) boardControlsBar.classList.add('hidden');
+        if (patternControlsBar) patternControlsBar.classList.add('hidden');
+        if (patternStudyBar) patternStudyBar.classList.add('hidden');
+        if (patternStudyChoicesGroup) patternStudyChoicesGroup.classList.add('hidden');
         if (boardRotationToolbar) boardRotationToolbar.classList.add('hidden');
         if (quizNavBar) quizNavBar.classList.remove('hidden');
         if (instructionBanner) instructionBanner.classList.remove('hidden');
@@ -2285,7 +2321,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // ================= 5. 네비게이션 칩 UI 초기화 =================
   function initNavChips() {
-    if (currentMode === 'board' || currentMode === 'pattern' || !modeData[currentMode]) return;
+    if (currentMode === 'board' || currentMode === 'pattern' || currentMode === 'pattern_study' || !modeData[currentMode]) return;
     quizChipsContainer.innerHTML = '';
     const qList = modeData[currentMode];
     qList.forEach((q, index) => {
@@ -2304,7 +2340,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   function updateNavState() {
-    if (currentMode === 'board' || currentMode === 'pattern' || !modeData[currentMode]) return;
+    if (currentMode === 'board' || currentMode === 'pattern' || currentMode === 'pattern_study' || !modeData[currentMode]) return;
     const qList = modeData[currentMode];
     const modeSolved = solvedQuizzes[currentMode];
 
@@ -2485,17 +2521,22 @@ document.addEventListener('DOMContentLoaded', () => {
       return g;
     }
 
-    // 패턴 연습 전용: 발자국 없는 컴팩트 번호 원형 마커 (기존 대비 약 절반 크기 r=21 + 또렷한 번호)
-    if (currentMode === 'pattern') {
+    // 패턴 연습 / 패턴 숙지 전용: 발자국 없는 컴팩트 번호 원형 마커
+    if (currentMode === 'pattern' || currentMode === 'pattern_study') {
       const isAtt = (p.type === 'att');
       const fillColor = isAtt ? '#ef4444' : '#2563eb';
-      const strokeColor = isSelected ? '#fde047' : '#ffffff';
+      const isStudyTarget = (currentMode === 'pattern_study' && patternStudyState.targetPlayerId === p.id);
+      const strokeColor = (isSelected || isStudyTarget) ? '#fde047' : '#ffffff';
       const numLabel = p.number ? String(p.number) : '1';
       g.className.baseVal = `draggable-player ${isAtt ? 'player-att' : 'player-def'} ${isSelected ? 'selected' : ''}`;
+      const haloHtml = isStudyTarget
+        ? `<circle class="study-target-halo" cx="0" cy="0" r="28" fill="none" stroke="#facc15" stroke-width="4" stroke-dasharray="6 3" />`
+        : '';
       g.innerHTML = `
         <circle cx="0" cy="0" r="26" fill="rgba(0,0,0,0.001)" />
+        ${haloHtml}
         <circle cx="1.5" cy="2.5" r="21" fill="#000000" opacity="0.22" />
-        <circle class="cand-zone-circle" cx="0" cy="0" r="21" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${isSelected ? '3.2' : '2.6'}" />
+        <circle class="cand-zone-circle" cx="0" cy="0" r="21" fill="${fillColor}" stroke="${strokeColor}" stroke-width="${(isSelected || isStudyTarget) ? '3.4' : '2.6'}" />
         <text x="0" y="6.5" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="900" font-family="'Jua', 'Noto Sans KR', sans-serif" pointer-events="none">${numLabel}</text>
       `;
       return g;
@@ -2661,9 +2702,9 @@ document.addEventListener('DOMContentLoaded', () => {
           boardBall.holderId = null;
         }
       }
-      const ballScale = (currentMode === 'pattern') ? ' scale(0.82)' : '';
+      const ballScale = (currentMode === 'pattern' || currentMode === 'pattern_study') ? ' scale(0.82)' : '';
       boardBallElement.setAttribute('transform', `translate(${bx}, ${by})${ballScale}`);
-      boardBallElement.style.display = (currentMode === 'board' || currentMode === 'pattern') ? 'block' : 'none';
+      boardBallElement.style.display = (currentMode === 'board' || currentMode === 'pattern' || currentMode === 'pattern_study') ? 'block' : 'none';
     }
 
     updateSelectedPlayerToolbar();
@@ -2695,9 +2736,9 @@ document.addEventListener('DOMContentLoaded', () => {
           boardBall.holderId = null;
         }
       }
-      const ballScale = (currentMode === 'pattern') ? ' scale(0.82)' : '';
+      const ballScale = (currentMode === 'pattern' || currentMode === 'pattern_study') ? ' scale(0.82)' : '';
       boardBallElement.setAttribute('transform', `translate(${bx}, ${by})${ballScale}`);
-      boardBallElement.style.display = (currentMode === 'board' || currentMode === 'pattern') ? 'block' : 'none';
+      boardBallElement.style.display = (currentMode === 'board' || currentMode === 'pattern' || currentMode === 'pattern_study') ? 'block' : 'none';
     }
 
     updateSelectedPlayerToolbar();
@@ -3216,13 +3257,13 @@ document.addEventListener('DOMContentLoaded', () => {
   function applyCourtLayout(mode, courtType = 'half') {
     if (!courtSvgEl) return;
     const isFull = (courtType === 'full');
-    const isPattern = (mode === 'pattern');
+    const isPattern = (mode === 'pattern' || mode === 'pattern_study');
     if (hoopDefaultNet) hoopDefaultNet.style.display = isPattern ? 'none' : 'block';
     if (hoopRoundRim) hoopRoundRim.style.display = isPattern ? 'block' : 'none';
     if (hoopDefaultNetBottom) hoopDefaultNetBottom.style.display = isPattern ? 'none' : 'block';
     if (hoopRoundRimBottom) hoopRoundRimBottom.style.display = isPattern ? 'block' : 'none';
 
-    if (mode === 'pattern') {
+    if (mode === 'pattern' || mode === 'pattern_study') {
       courtSvgEl.setAttribute('viewBox', isFull ? '-100 -85 800 1290' : '-100 -85 800 760');
       if (courtWrapperEl) {
         courtWrapperEl.classList.toggle('full-court-mode', isFull);
@@ -5546,6 +5587,783 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // ================= 5-3. 패턴 숙지 (저장 전술 퀴즈 학습 엔진) =================
+  let patternStudyState = {
+    availablePatterns: [],
+    selectedPatternKey: '',
+    currentPattern: null,
+    playerFilter: 'all', // 'all' | player.id
+    orderMode: 'seq',    // 'seq' | 'rand'
+    questions: [],
+    currentIndex: 0,
+    solvedSet: new Set(),
+    targetPlayerId: null,
+    animRafId: null,
+    toastTimer: null
+  };
+
+  function stopPatternStudyAnim() {
+    if (patternStudyState.animRafId) {
+      cancelAnimationFrame(patternStudyState.animRafId);
+      patternStudyState.animRafId = null;
+    }
+    if (patternStudyState.toastTimer) {
+      clearTimeout(patternStudyState.toastTimer);
+      patternStudyState.toastTimer = null;
+    }
+  }
+
+  function getStudyStepLabel(steps, idx) {
+    const step = steps && steps[idx];
+    if (step && typeof step.name === 'string' && step.name.trim()) {
+      return step.name.trim();
+    }
+    if (step && step.isShot) return '🏀 슛';
+    let normalNum = 0;
+    for (let i = 0; i <= idx && i < (steps || []).length; i++) {
+      if (steps[i] && !steps[i].isShot) normalNum++;
+    }
+    return `${Math.max(1, normalNum)}단계`;
+  }
+
+  function formatStudyPlayerName(p) {
+    if (!p) return '선수';
+    const num = p.number ? String(p.number) : '1';
+    if (p.type === 'att') return `🔴 공격 ${num}번`;
+    if (p.type === 'def') return `🔵 수비 ${num}번`;
+    return `🔶 콘 ${num}`;
+  }
+
+  function shuffleArray(arr) {
+    const copy = arr.slice();
+    for (let i = copy.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy;
+  }
+
+  function showStudyFeedbackToast(isCorrect, title, desc, durationMs = 1700) {
+    if (!feedbackToast) return;
+    if (patternStudyState.toastTimer) clearTimeout(patternStudyState.toastTimer);
+    if (feedbackIcon) feedbackIcon.textContent = isCorrect ? '🎉' : '😅';
+    if (feedbackTitle) feedbackTitle.textContent = title;
+    if (feedbackDesc) feedbackDesc.textContent = desc;
+    feedbackToast.classList.remove('hidden', 'success', 'error');
+    feedbackToast.classList.add(isCorrect ? 'success' : 'error');
+    patternStudyState.toastTimer = setTimeout(() => {
+      feedbackToast.classList.add('hidden');
+    }, durationMs);
+  }
+
+  async function fetchAvailableStudyPatterns() {
+    const list = [];
+
+    // 1) 저장된 내 전술 (로그인 시 클라우드, 비로그인 시 로컬)
+    if (currentUser && fbDb) {
+      try {
+        const snap = await fbDb
+          .collection('users')
+          .doc(currentUser.uid)
+          .collection('patterns')
+          .orderBy('createdAt', 'desc')
+          .get();
+        snap.docs.forEach((doc) => {
+          const d = doc.data();
+          const pat = d && d.pattern;
+          if (pat && Array.isArray(pat.steps) && pat.steps.length >= 2) {
+            list.push({
+              key: `cloud_${doc.id}`,
+              group: 'saved',
+              title: pat.title || d.title || '저장된 전술',
+              courtType: pat.courtType || d.courtType || 'half',
+              steps: JSON.parse(JSON.stringify(pat.steps))
+            });
+          }
+        });
+      } catch (err) {
+        console.warn('패턴 숙지 클라우드 목록 조회 오류:', err);
+      }
+    } else {
+      try {
+        const localSaved = JSON.parse(localStorage.getItem('bb_user_patterns') || '[]');
+        localSaved.forEach((d, idx) => {
+          const pat = d && d.pattern;
+          if (pat && Array.isArray(pat.steps) && pat.steps.length >= 2) {
+            list.push({
+              key: `local_${d.id || idx}`,
+              group: 'saved',
+              title: pat.title || d.title || '저장된 전술',
+              courtType: pat.courtType || d.courtType || 'half',
+              steps: JSON.parse(JSON.stringify(pat.steps))
+            });
+          }
+        });
+      } catch (e) {}
+    }
+
+    // 2) 현재 패턴 연습 탭에서 작업 중인 전술 (2단계 이상 저장된 경우)
+    if (patternState.steps && patternState.steps.length >= 2) {
+      const savedCount = patternState.steps.filter(s => s && s.saved).length;
+      if (savedCount >= 2) {
+        list.push({
+          key: 'current_draft',
+          group: 'current',
+          title: `[현재 편집 중] ${patternState.title || '나만의 전술 패턴'}`,
+          courtType: patternState.courtType || 'half',
+          steps: JSON.parse(JSON.stringify(patternState.steps))
+        });
+      }
+    }
+
+    // 3) 기본 예시 전술
+    Object.keys(PRESET_PATTERNS).forEach((k) => {
+      const p = PRESET_PATTERNS[k];
+      if (p && Array.isArray(p.steps) && p.steps.length >= 2) {
+        list.push({
+          key: `preset_${k}`,
+          group: 'preset',
+          title: p.title,
+          courtType: p.courtType || 'half',
+          steps: JSON.parse(JSON.stringify(p.steps))
+        });
+      }
+    });
+
+    return list;
+  }
+
+  function populateStudyPatternSelect() {
+    if (!studyPatternSelect) return;
+    studyPatternSelect.innerHTML = '';
+
+    const savedItems = patternStudyState.availablePatterns.filter(p => p.group === 'saved');
+    const currentItems = patternStudyState.availablePatterns.filter(p => p.group === 'current');
+    const presetItems = patternStudyState.availablePatterns.filter(p => p.group === 'preset');
+
+    const appendGroup = (label, items) => {
+      if (!items.length) return;
+      const og = document.createElement('optgroup');
+      og.label = label;
+      items.forEach(item => {
+        const opt = document.createElement('option');
+        opt.value = item.key;
+        opt.textContent = `${item.title} (${item.steps.length}단계)`;
+        og.appendChild(opt);
+      });
+      studyPatternSelect.appendChild(og);
+    };
+
+    appendGroup(currentUser ? '☁️ 내 클라우드 전술' : '💾 내 저장 전술', savedItems);
+    appendGroup('✏️ 패턴 연습 작업 중', currentItems);
+    appendGroup('📂 예시 전술', presetItems);
+
+    if (patternStudyState.selectedPatternKey) {
+      studyPatternSelect.value = patternStudyState.selectedPatternKey;
+    }
+  }
+
+  function populateStudyPlayerSelect(pattern) {
+    if (!studyPlayerSelect) return;
+    studyPlayerSelect.innerHTML = '<option value="all">🎯 전체 (랜덤)</option>';
+    if (!pattern || !pattern.steps || !pattern.steps.length) return;
+
+    const seen = new Set();
+    const players = [];
+    pattern.steps.forEach(st => {
+      (st.players || []).forEach(p => {
+        if ((p.type === 'att' || p.type === 'def') && !seen.has(p.id)) {
+          seen.add(p.id);
+          players.push(p);
+        }
+      });
+    });
+
+    players.sort((a, b) => {
+      if (a.type !== b.type) return a.type === 'def' ? -1 : 1;
+      return (parseInt(a.number, 10) || 0) - (parseInt(b.number, 10) || 0);
+    });
+
+    players.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = formatStudyPlayerName(p);
+      studyPlayerSelect.appendChild(opt);
+    });
+
+    if (patternStudyState.playerFilter !== 'all' && !seen.has(patternStudyState.playerFilter)) {
+      patternStudyState.playerFilter = 'all';
+    }
+    studyPlayerSelect.value = patternStudyState.playerFilter;
+  }
+
+  function generateStudyChoices(correctPos, candidatePool, courtType, avoidPos) {
+    const isFull = (courtType === 'full');
+    const minX = 55, maxX = 545;
+    const minY = 70, maxY = isFull ? 1050 : 520;
+    const chosen = [{ x: Math.round(correctPos.x), y: Math.round(correctPos.y), isCorrect: true }];
+
+    const isFarEnough = (pt, minDist = 48) => {
+      return chosen.every(c => Math.hypot(c.x - pt.x, c.y - pt.y) >= minDist);
+    };
+
+    // 1) 같은 패턴의 다른 단계에서 나온 실제 위치 우선 사용 (현실적인 오답 보기!)
+    const shuffledPool = shuffleArray(candidatePool || []);
+    for (let i = 0; i < shuffledPool.length && chosen.length < 3; i++) {
+      const pt = shuffledPool[i];
+      if (!pt || isNaN(pt.x) || isNaN(pt.y)) continue;
+      const clamped = {
+        x: Math.round(Math.max(minX, Math.min(maxX, pt.x))),
+        y: Math.round(Math.max(minY, Math.min(maxY, pt.y)))
+      };
+      if (isFarEnough(clamped, 48)) {
+        chosen.push({ x: clamped.x, y: clamped.y, isCorrect: false });
+      }
+    }
+
+    // 2) 보기가 3개 미만이면 코트 내 자연스러운 오프셋 위치 보충
+    const baseAngles = shuffleArray([0, 45, 90, 135, 180, 225, 270, 315]);
+    let attempt = 0;
+    while (chosen.length < 3 && attempt < 24) {
+      const deg = baseAngles[attempt % baseAngles.length] + (Math.random() * 26 - 13);
+      const rad = (deg * Math.PI) / 180;
+      const dist = 82 + Math.random() * 58;
+      const cx = Math.round(Math.max(minX, Math.min(maxX, correctPos.x + Math.cos(rad) * dist)));
+      const cy = Math.round(Math.max(minY, Math.min(maxY, correctPos.y + Math.sin(rad) * dist)));
+      const farFromAvoid = !avoidPos || Math.hypot(cx - avoidPos.x, cy - avoidPos.y) >= 34;
+      if (isFarEnough({ x: cx, y: cy }, 54) && (farFromAvoid || attempt > 12)) {
+        chosen.push({ x: cx, y: cy, isCorrect: false });
+      }
+      attempt++;
+    }
+
+    const letters = ['A', 'B', 'C'];
+    return shuffleArray(chosen).map((c, idx) => ({
+      ...c,
+      letter: letters[idx]
+    }));
+  }
+
+  function buildStudyQuestions() {
+    const pattern = patternStudyState.currentPattern;
+    if (!pattern || !Array.isArray(pattern.steps) || pattern.steps.length < 2) {
+      patternStudyState.questions = [];
+      return;
+    }
+
+    const steps = pattern.steps;
+    const buildWithFilter = (filterId) => {
+      const qs = [];
+      let moverRotateIdx = 0;
+
+      for (let i = 0; i < steps.length - 1; i++) {
+        const fromStep = steps[i];
+        const toStep = steps[i + 1];
+        const fromLabel = getStudyStepLabel(steps, i);
+        const toLabel = getStudyStepLabel(steps, i + 1);
+
+        if (filterId !== 'all') {
+          const pFrom = (fromStep.players || []).find(p => p.id === filterId);
+          const pTo = (toStep.players || []).find(p => p.id === filterId);
+          if (pFrom && pTo && Math.hypot(pTo.x - pFrom.x, pTo.y - pFrom.y) > 18) {
+            const pool = [];
+            steps.forEach((st, sIdx) => {
+              if (sIdx === i + 1) return;
+              const match = (st.players || []).find(p => p.id === filterId);
+              if (match) pool.push({ x: match.x, y: match.y });
+            });
+            qs.push({
+              kind: 'player',
+              fromIdx: i,
+              toIdx: i + 1,
+              fromLabel,
+              toLabel,
+              fromStep,
+              toStep,
+              targetPlayer: pFrom,
+              targetToPlayer: pTo,
+              choices: generateStudyChoices(pTo, pool, pattern.courtType, pFrom),
+              answered: false
+            });
+          }
+          continue;
+        }
+
+        // 전체 선수 모드: 실제로 이동한 선수 찾기
+        const movers = [];
+        (toStep.players || []).forEach(pTo => {
+          if (pTo.type !== 'att' && pTo.type !== 'def') return;
+          const pFrom = (fromStep.players || []).find(p => p.id === pTo.id);
+          if (!pFrom) return;
+          const d = Math.hypot(pTo.x - pFrom.x, pTo.y - pFrom.y);
+          if (d > 18) movers.push({ pFrom, pTo, dist: d });
+        });
+
+        if (movers.length > 0) {
+          movers.sort((a, b) => b.dist - a.dist);
+          const picked = movers[moverRotateIdx % movers.length];
+          moverRotateIdx++;
+
+          const pool = [];
+          steps.forEach((st, sIdx) => {
+            if (sIdx === i + 1) return;
+            const match = (st.players || []).find(p => p.id === picked.pFrom.id);
+            if (match) pool.push({ x: match.x, y: match.y });
+          });
+
+          qs.push({
+            kind: 'player',
+            fromIdx: i,
+            toIdx: i + 1,
+            fromLabel,
+            toLabel,
+            fromStep,
+            toStep,
+            targetPlayer: picked.pFrom,
+            targetToPlayer: picked.pTo,
+            choices: generateStudyChoices(picked.pTo, pool, pattern.courtType, picked.pFrom),
+            answered: false
+          });
+        } else if (fromStep.ball && toStep.ball && (Math.hypot(toStep.ball.x - fromStep.ball.x, toStep.ball.y - fromStep.ball.y) > 20 || toStep.isShot)) {
+          // 선수는 안 움직이고 공(패스/슛)만 이동한 단계
+          const pool = [];
+          (toStep.players || []).forEach(p => {
+            if (p.type === 'att') pool.push({ x: p.x, y: p.y });
+          });
+          steps.forEach((st, sIdx) => {
+            if (sIdx === i + 1 || !st.ball) return;
+            pool.push({ x: st.ball.x, y: st.ball.y });
+          });
+
+          qs.push({
+            kind: 'ball',
+            fromIdx: i,
+            toIdx: i + 1,
+            fromLabel,
+            toLabel,
+            fromStep,
+            toStep,
+            targetPlayer: null,
+            targetToPlayer: null,
+            choices: generateStudyChoices(toStep.ball, pool, pattern.courtType, fromStep.ball),
+            answered: false
+          });
+        }
+      }
+      return qs;
+    };
+
+    let qs = buildWithFilter(patternStudyState.playerFilter);
+    if (qs.length === 0 && patternStudyState.playerFilter !== 'all') {
+      patternStudyState.playerFilter = 'all';
+      if (studyPlayerSelect) studyPlayerSelect.value = 'all';
+      qs = buildWithFilter('all');
+    }
+
+    if (patternStudyState.orderMode === 'rand') {
+      qs = shuffleArray(qs);
+    }
+
+    patternStudyState.questions = qs;
+    patternStudyState.currentIndex = 0;
+    patternStudyState.solvedSet = new Set();
+  }
+
+  function renderStudyChipsAndScore() {
+    const total = patternStudyState.questions.length;
+    const solved = patternStudyState.solvedSet.size;
+    if (studyScoreText) {
+      studyScoreText.textContent = `맞힌 문제: ${solved} / ${total}`;
+    }
+    if (studyPrevBtn) studyPrevBtn.disabled = (patternStudyState.currentIndex <= 0);
+    if (studyNextBtn) studyNextBtn.disabled = (patternStudyState.currentIndex >= total - 1);
+
+    if (!studyChipsContainer) return;
+    studyChipsContainer.innerHTML = '';
+    patternStudyState.questions.forEach((q, idx) => {
+      const chip = document.createElement('button');
+      const isAct = (idx === patternStudyState.currentIndex);
+      const isSolved = patternStudyState.solvedSet.has(idx);
+      chip.className = `quiz-chip-btn ${isAct ? 'active' : ''} ${isSolved ? 'solved' : ''}`;
+      chip.textContent = `${idx + 1}`;
+      chip.title = `Q${idx + 1}: ${q.fromLabel} → ${q.toLabel}`;
+      chip.addEventListener('click', () => {
+        sfx.playClick();
+        loadStudyQuestion(idx);
+      });
+      studyChipsContainer.appendChild(chip);
+    });
+  }
+
+  function drawStudyTransitionArrow(q) {
+    if (!patternTrajectoryGroup || !q) return;
+    patternTrajectoryGroup.innerHTML = '';
+
+    const fromStep = q.fromStep;
+    const toStep = q.toStep;
+    const waypoints = toStep.waypoints || {};
+
+    (toStep.players || []).forEach(pCurr => {
+      const pPrev = (fromStep.players || []).find(p => p.id === pCurr.id);
+      if (!pPrev) return;
+      if (Math.hypot(pCurr.x - pPrev.x, pCurr.y - pPrev.y) <= 15) return;
+      const isAtt = (pCurr.type === 'att');
+      const color = isAtt ? '#ef4444' : '#3b82f6';
+      const wp = waypoints[pCurr.id];
+      const mx = wp ? wp.x : Math.round((pPrev.x + pCurr.x) / 2);
+      const my = wp ? wp.y : Math.round((pPrev.y + pCurr.y) / 2);
+      const { cx, cy } = getBezierControlPoint(pPrev.x, pPrev.y, mx, my, pCurr.x, pCurr.y);
+
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', `M ${pPrev.x} ${pPrev.y} Q ${cx} ${cy} ${pCurr.x} ${pCurr.y}`);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', color);
+      path.setAttribute('stroke-width', '3.2');
+      path.setAttribute('stroke-dasharray', '6 4');
+      path.setAttribute('opacity', '0.82');
+      path.setAttribute('marker-end', `url(${isAtt ? '#dirArrowRed' : '#dirArrowBlue'})`);
+      patternTrajectoryGroup.appendChild(path);
+    });
+
+    if (fromStep.ball && toStep.ball) {
+      const sameHolder = (fromStep.ball.holderId && fromStep.ball.holderId === toStep.ball.holderId);
+      if (!sameHolder && Math.hypot(toStep.ball.x - fromStep.ball.x, toStep.ball.y - fromStep.ball.y) > 20) {
+        const wpBall = waypoints['__ball__'];
+        const bmx = wpBall ? wpBall.x : Math.round((fromStep.ball.x + toStep.ball.x) / 2);
+        const bmy = wpBall ? wpBall.y : Math.round((fromStep.ball.y + toStep.ball.y) / 2);
+        const { cx, cy } = getBezierControlPoint(fromStep.ball.x, fromStep.ball.y, bmx, bmy, toStep.ball.x, toStep.ball.y);
+        const bPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        bPath.setAttribute('d', `M ${fromStep.ball.x} ${fromStep.ball.y} Q ${cx} ${cy} ${toStep.ball.x} ${toStep.ball.y}`);
+        bPath.setAttribute('fill', 'none');
+        bPath.setAttribute('stroke', '#ea580c');
+        bPath.setAttribute('stroke-width', '3.5');
+        bPath.setAttribute('stroke-dasharray', '6 3');
+        bPath.setAttribute('opacity', '0.9');
+        patternTrajectoryGroup.appendChild(bPath);
+      }
+    }
+  }
+
+  function animateStudyTransition(q) {
+    stopPatternStudyAnim();
+    if (!q || !q.fromStep || !q.toStep) return;
+
+    drawStudyTransitionArrow(q);
+
+    const fromStep = q.fromStep;
+    const toStep = q.toStep;
+    const waypoints = toStep.waypoints || {};
+    const durationMs = 680;
+    const startTime = performance.now();
+
+    function stepAnim(now) {
+      if (currentMode !== 'pattern_study') return;
+      const rawT = Math.max(0, Math.min(1, (now - startTime) / durationMs));
+      const t = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+
+      boardPlayers.forEach(p => {
+        const pFrom = (fromStep.players || []).find(item => item.id === p.id) || p;
+        const pTo = (toStep.players || []).find(item => item.id === p.id) || pFrom;
+        const wp = waypoints[p.id];
+        if (wp) {
+          const { cx, cy } = getBezierControlPoint(pFrom.x, pFrom.y, wp.x, wp.y, pTo.x, pTo.y);
+          const pos = evalQuadBezier(pFrom.x, pFrom.y, cx, cy, pTo.x, pTo.y, t);
+          p.x = pos.x;
+          p.y = pos.y;
+        } else {
+          p.x = pFrom.x + (pTo.x - pFrom.x) * t;
+          p.y = pFrom.y + (pTo.y - pFrom.y) * t;
+        }
+      });
+
+      if (fromStep.ball && toStep.ball) {
+        const sameHolder = (fromStep.ball.holderId && fromStep.ball.holderId === toStep.ball.holderId);
+        if (sameHolder) {
+          const holder = boardPlayers.find(p => p.id === fromStep.ball.holderId);
+          if (holder) {
+            boardBall.x = holder.x;
+            boardBall.y = holder.y;
+          }
+        } else {
+          const wpBall = waypoints['__ball__'];
+          if (wpBall) {
+            const { cx, cy } = getBezierControlPoint(fromStep.ball.x, fromStep.ball.y, wpBall.x, wpBall.y, toStep.ball.x, toStep.ball.y);
+            const pos = evalQuadBezier(fromStep.ball.x, fromStep.ball.y, cx, cy, toStep.ball.x, toStep.ball.y, t);
+            boardBall.x = pos.x;
+            boardBall.y = pos.y;
+          } else {
+            boardBall.x = fromStep.ball.x + (toStep.ball.x - fromStep.ball.x) * t;
+            boardBall.y = fromStep.ball.y + (toStep.ball.y - fromStep.ball.y) * t;
+          }
+        }
+      }
+
+      updateBoardPositionsOnly();
+      if (rawT < 1) {
+        patternStudyState.animRafId = requestAnimationFrame(stepAnim);
+      } else {
+        patternStudyState.animRafId = null;
+      }
+    }
+
+    patternStudyState.animRafId = requestAnimationFrame(stepAnim);
+  }
+
+  function renderStudyChoiceMarkers(q) {
+    if (!patternStudyChoicesGroup) return;
+    patternStudyChoicesGroup.innerHTML = '';
+    patternStudyChoicesGroup.classList.remove('hidden');
+
+    // 공 이동 문제면 현재 공 위치에 노란 강조 링 표시
+    if (q.kind === 'ball' && q.fromStep && q.fromStep.ball) {
+      const halo = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      halo.setAttribute('class', 'study-target-halo');
+      halo.setAttribute('cx', String(q.fromStep.ball.x));
+      halo.setAttribute('cy', String(q.fromStep.ball.y));
+      halo.setAttribute('r', '24');
+      halo.setAttribute('fill', 'none');
+      halo.setAttribute('stroke', '#facc15');
+      halo.setAttribute('stroke-width', '4');
+      halo.setAttribute('stroke-dasharray', '6 3');
+      patternStudyChoicesGroup.appendChild(halo);
+    }
+
+    q.choices.forEach((choice) => {
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('class', `study-choice-marker ${q.answered && choice.isCorrect ? 'correct' : ''}`);
+      g.setAttribute('transform', `translate(${choice.x}, ${choice.y})`);
+      g.setAttribute('data-letter', choice.letter);
+
+      g.innerHTML = `
+        <circle cx="0" cy="0" r="22" fill="rgba(0,0,0,0.001)" />
+        <circle class="study-choice-outer" cx="0" cy="0" r="16" fill="rgba(243, 232, 255, 0.88)" stroke="#7c3aed" stroke-width="2.2" stroke-dasharray="4 2.5" />
+        <circle class="study-choice-badge" cx="0" cy="0" r="10.5" fill="#581c87" stroke="#ffffff" stroke-width="1.6" filter="url(#badgeShadow)" />
+        <text x="0" y="4.3" text-anchor="middle" fill="#fbbf24" font-size="12.5" font-weight="900" font-family="'Jua', sans-serif" pointer-events="none">${choice.letter}</text>
+      `;
+
+      g.addEventListener('click', (e) => {
+        e.stopPropagation();
+        handleStudyChoiceClick(q, choice, g);
+      });
+
+      patternStudyChoicesGroup.appendChild(g);
+    });
+  }
+
+  function handleStudyChoiceClick(q, choice, markerG) {
+    if (q.answered) return;
+
+    if (choice.isCorrect) {
+      q.answered = true;
+      patternStudyState.solvedSet.add(patternStudyState.currentIndex);
+      markerG.classList.add('correct');
+      sfx.playCorrect();
+      animateStudyTransition(q);
+      renderStudyChipsAndScore();
+
+      const allDone = (patternStudyState.solvedSet.size === patternStudyState.questions.length);
+      showStudyFeedbackToast(
+        true,
+        allDone ? '🏆 모든 단계를 완벽히 숙지했어요!' : '정답이에요! 완벽합니다!',
+        `[${q.fromLabel}] ➔ [${q.toLabel}] 움직임이 정확해요!${allDone ? '' : ' [다음 ▶]으로 이어서 풀어보세요.'}`,
+        2100
+      );
+    } else {
+      markerG.classList.add('wrong');
+      sfx.playWrong();
+      showStudyFeedbackToast(
+        false,
+        '아쉬워요! 위치가 달라요.',
+        '다른 위치(A · B · C)를 다시 클릭해보거나 [👀 정답 보기]를 눌러 확인하세요!',
+        1500
+      );
+    }
+  }
+
+  function loadStudyQuestion(qIdx) {
+    stopPatternStudyAnim();
+    if (feedbackToast) feedbackToast.classList.add('hidden');
+
+    const total = patternStudyState.questions.length;
+    if (total === 0) {
+      patternStudyState.targetPlayerId = null;
+      if (patternStudyChoicesGroup) patternStudyChoicesGroup.innerHTML = '';
+      if (currentQuizBadge) currentQuizBadge.textContent = '패턴 숙지';
+      if (currentQuizTitle) currentQuizTitle.textContent = '문제를 만들 수 있는 단계 이동이 없어요!';
+      if (helperText) helperText.innerHTML = '<strong>[패턴 연습]</strong>에서 2단계 이상 움직임을 저장한 뒤 다시 도전해보세요.';
+      renderStudyChipsAndScore();
+      return;
+    }
+
+    patternStudyState.currentIndex = Math.max(0, Math.min(total - 1, qIdx));
+    const q = patternStudyState.questions[patternStudyState.currentIndex];
+    const pattern = patternStudyState.currentPattern;
+
+    patternStudyState.targetPlayerId = (q.kind === 'player' && q.targetPlayer) ? q.targetPlayer.id : null;
+
+    boardPlayers = JSON.parse(JSON.stringify(q.fromStep.players || []));
+    boardBall = JSON.parse(JSON.stringify(q.fromStep.ball || { x: 300, y: 450, holderId: null }));
+    selectedPlayerId = null;
+
+    applyCourtLayout('pattern_study', pattern.courtType || 'half');
+    renderBoard();
+    if (patternTrajectoryGroup) patternTrajectoryGroup.innerHTML = '';
+    renderStudyChoiceMarkers(q);
+
+    if (currentQuizBadge) {
+      currentQuizBadge.textContent = `Q${patternStudyState.currentIndex + 1} / ${total} · ${pattern.title}`;
+    }
+    if (q.kind === 'player') {
+      const pName = formatStudyPlayerName(q.targetPlayer);
+      if (currentQuizTitle) {
+        currentQuizTitle.textContent = `[${q.fromLabel}] 다음 [${q.toLabel}]에서 ${pName}의 알맞은 위치는?`;
+      }
+      if (helperText) {
+        helperText.innerHTML = `노란 테두리로 표시된 <strong>${pName}</strong>이(가) 다음 단계로 이동할 <strong>A · B · C</strong> 위치 중 정답을 클릭하세요!`;
+      }
+    } else {
+      if (currentQuizTitle) {
+        currentQuizTitle.textContent = `[${q.fromLabel}] 다음 [${q.toLabel}]에서 🏀 농구공의 이동 위치는?`;
+      }
+      if (helperText) {
+        helperText.innerHTML = `다음 단계에서 <strong>🏀 농구공</strong>이 패스(또는 슛)되어야 할 <strong>A · B · C</strong> 위치 중 정답을 클릭하세요!`;
+      }
+    }
+
+    renderStudyChipsAndScore();
+  }
+
+  function selectStudyPatternByKey(key) {
+    const found = patternStudyState.availablePatterns.find(p => p.key === key) || patternStudyState.availablePatterns[0];
+    if (!found) {
+      patternStudyState.currentPattern = null;
+      patternStudyState.questions = [];
+      loadStudyQuestion(0);
+      return;
+    }
+    patternStudyState.selectedPatternKey = found.key;
+    patternStudyState.currentPattern = found;
+    if (studyPatternSelect) studyPatternSelect.value = found.key;
+    populateStudyPlayerSelect(found);
+    buildStudyQuestions();
+    loadStudyQuestion(0);
+  }
+
+  async function initPatternStudyMode() {
+    if (autoOpenGuideTimer) clearTimeout(autoOpenGuideTimer);
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    stopPatternStudyAnim();
+
+    // 퀴즈용 SVG 요소들 숨기기
+    if (attackerMarker) attackerMarker.style.display = 'none';
+    if (defenseAxisLine) defenseAxisLine.classList.remove('visible');
+    if (otherPlayersGroup) otherPlayersGroup.innerHTML = '';
+    if (defenseCandidatesGroup) defenseCandidatesGroup.classList.add('hidden');
+    if (feedbackToast) feedbackToast.classList.add('hidden');
+    if (guideModal) guideModal.classList.add('hidden');
+    hideCandidateTooltip();
+
+    const bubble = document.getElementById('clickMeBubble');
+    if (bubble) bubble.style.display = 'none';
+
+    if (boardDragLayer) boardDragLayer.classList.remove('hidden');
+    if (patternStudyChoicesGroup) patternStudyChoicesGroup.classList.remove('hidden');
+
+    if (studyPatternSelect) {
+      studyPatternSelect.innerHTML = '<option value="">📚 저장된 전술 불러오는 중...</option>';
+    }
+
+    patternStudyState.availablePatterns = await fetchAvailableStudyPatterns();
+    populateStudyPatternSelect();
+
+    const preferredKey = patternStudyState.availablePatterns.some(p => p.key === patternStudyState.selectedPatternKey)
+      ? patternStudyState.selectedPatternKey
+      : (patternStudyState.availablePatterns[0] ? patternStudyState.availablePatterns[0].key : '');
+
+    selectStudyPatternByKey(preferredKey);
+  }
+
+  // 패턴 숙지 컨트롤 이벤트 바인딩
+  if (studyPatternSelect) {
+    studyPatternSelect.addEventListener('change', (e) => {
+      sfx.playClick();
+      patternStudyState.playerFilter = 'all';
+      selectStudyPatternByKey(e.target.value);
+    });
+  }
+
+  if (studyPlayerSelect) {
+    studyPlayerSelect.addEventListener('change', (e) => {
+      sfx.playClick();
+      patternStudyState.playerFilter = e.target.value || 'all';
+      buildStudyQuestions();
+      loadStudyQuestion(0);
+    });
+  }
+
+  if (studyOrderSeqBtn) {
+    studyOrderSeqBtn.addEventListener('click', () => {
+      if (patternStudyState.orderMode === 'seq') return;
+      sfx.playClick();
+      patternStudyState.orderMode = 'seq';
+      studyOrderSeqBtn.classList.add('active');
+      if (studyOrderRandBtn) studyOrderRandBtn.classList.remove('active');
+      buildStudyQuestions();
+      loadStudyQuestion(0);
+    });
+  }
+
+  if (studyOrderRandBtn) {
+    studyOrderRandBtn.addEventListener('click', () => {
+      sfx.playClick();
+      patternStudyState.orderMode = 'rand';
+      studyOrderRandBtn.classList.add('active');
+      if (studyOrderSeqBtn) studyOrderSeqBtn.classList.remove('active');
+      buildStudyQuestions();
+      loadStudyQuestion(0);
+    });
+  }
+
+  if (studyPrevBtn) {
+    studyPrevBtn.addEventListener('click', () => {
+      if (patternStudyState.currentIndex > 0) {
+        sfx.playClick();
+        loadStudyQuestion(patternStudyState.currentIndex - 1);
+      }
+    });
+  }
+
+  if (studyNextBtn) {
+    studyNextBtn.addEventListener('click', () => {
+      if (patternStudyState.currentIndex < patternStudyState.questions.length - 1) {
+        sfx.playClick();
+        loadStudyQuestion(patternStudyState.currentIndex + 1);
+      }
+    });
+  }
+
+  if (studyRevealBtn) {
+    studyRevealBtn.addEventListener('click', () => {
+      const q = patternStudyState.questions[patternStudyState.currentIndex];
+      if (!q) return;
+      sfx.playClick();
+      const correctChoice = q.choices.find(c => c.isCorrect);
+      if (correctChoice && patternStudyChoicesGroup) {
+        const marker = patternStudyChoicesGroup.querySelector(`.study-choice-marker[data-letter="${correctChoice.letter}"]`);
+        if (marker) marker.classList.add('correct');
+      }
+      animateStudyTransition(q);
+    });
+  }
+
+  if (studyRestartBtn) {
+    studyRestartBtn.addEventListener('click', () => {
+      sfx.playClick();
+      buildStudyQuestions();
+      loadStudyQuestion(0);
+    });
+  }
+
   // ================= 6. 다른 동료 선수들 SVG 렌더링 =================
   function renderOtherPlayers(players) {
     otherPlayersGroup.innerHTML = '';
@@ -6871,6 +7689,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if (quizNavBar) quizNavBar.classList.add('hidden');
     if (boardControlsBar) boardControlsBar.classList.add('hidden');
     if (patternControlsBar) patternControlsBar.classList.add('hidden');
+    if (patternStudyBar) patternStudyBar.classList.add('hidden');
     if (courtContainerEl) courtContainerEl.classList.add('hidden');
     if (basketballGameSection) basketballGameSection.classList.remove('hidden');
 
@@ -6888,6 +7707,8 @@ document.addEventListener('DOMContentLoaded', () => {
       if (boardControlsBar) boardControlsBar.classList.remove('hidden');
     } else if (currentMode === 'pattern') {
       if (patternControlsBar) patternControlsBar.classList.remove('hidden');
+    } else if (currentMode === 'pattern_study') {
+      if (patternStudyBar) patternStudyBar.classList.remove('hidden');
     } else {
       if (quizNavBar) quizNavBar.classList.remove('hidden');
     }

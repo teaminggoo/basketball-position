@@ -209,6 +209,7 @@ body {
 
 .mode-tab-btn.active,
 .mode-tab-btn.pattern-tab-btn.active,
+.mode-tab-btn.pattern-study-tab-btn.active,
 .mode-tab-btn.board-tab-btn.active {
   background: #1e293b;
   border-color: #0f172a;
@@ -241,6 +242,7 @@ body {
 
 .mode-tab-btn.active .tab-badge,
 .mode-tab-btn.pattern-tab-btn.active .tab-badge,
+.mode-tab-btn.pattern-study-tab-btn.active .tab-badge,
 .mode-tab-btn.board-tab-btn.active .tab-badge.special-badge {
   background: rgba(255, 255, 255, 0.16);
   color: #e2e8f0;
@@ -1142,6 +1144,145 @@ body {
 
 .pattern-controls-bar.hidden {
   display: none !important;
+}
+
+/* ================= 패턴 숙지 (저장 전술 퀴즈) 컨트롤 바 ================= */
+.pattern-study-bar {
+  width: 100%;
+  max-width: 900px;
+  padding: 4px 20px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pattern-study-bar.hidden {
+  display: none !important;
+}
+
+.study-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: #ffffff;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  flex-wrap: wrap;
+}
+
+.study-select-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.study-pattern-select {
+  min-width: 170px;
+  max-width: 240px;
+}
+
+.study-player-select {
+  min-width: 120px;
+}
+
+.study-action-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.study-score-pill {
+  padding: 5px 11px;
+  font-size: 0.8rem;
+}
+
+.study-util-btn {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-family: 'Noto Sans KR', sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.study-util-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #0f172a;
+}
+
+.study-chips-scroller {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+
+/* SVG 패턴 숙지 A/B/C 선택 마커 및 타깃 강조 링 */
+.pattern-study-choices.hidden {
+  display: none !important;
+}
+
+.study-choice-marker {
+  cursor: pointer;
+  transition: opacity 0.18s ease, filter 0.18s ease;
+}
+
+.study-choice-marker:hover .study-choice-outer {
+  stroke-width: 3;
+  filter: drop-shadow(0 0 6px rgba(124, 58, 237, 0.55));
+}
+
+.study-choice-marker.wrong {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.study-choice-marker.wrong .study-choice-outer {
+  fill: #fee2e2;
+  stroke: #dc2626;
+}
+
+.study-choice-marker.wrong .study-choice-badge {
+  fill: #dc2626;
+}
+
+.study-choice-marker.correct .study-choice-outer {
+  fill: #dcfce7;
+  stroke: #16a34a;
+  stroke-width: 4;
+  filter: drop-shadow(0 0 10px rgba(22, 163, 74, 0.65));
+}
+
+.study-choice-marker.correct .study-choice-badge {
+  fill: #15803d;
+}
+
+@keyframes studyTargetPulse {
+  0%, 100% {
+    stroke-opacity: 1;
+    r: 27px;
+  }
+  50% {
+    stroke-opacity: 0.45;
+    r: 32px;
+  }
+}
+
+.study-target-halo {
+  animation: studyTargetPulse 1.2s ease-in-out infinite;
+  pointer-events: none;
 }
 
 .pattern-top-row {
